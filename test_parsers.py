@@ -2788,6 +2788,25 @@ class TestCloudflareAccessJwtRS256(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("firma", result["reason"])
 
+    def test_fallo_de_guard_deja_rastro_en_stderr(self):
+        # Sin esta linea, un 403 del guard es indistinguible de un problema de
+        # Cloudflare (fue justo lo que dejo el visor roto sin diagnostico).
+        import contextlib as _ctx
+        import io as _io
+        token = _cf_jwt_rs256(self.other, self.kid, [security.CF_ACCESS_AUD],
+                              int(time.time()) + 600, "evil@evil.com")
+        security.REQUIRE_CF = True
+        h = self._handler({"Cf-Access-Jwt-Assertion": token})
+        h.command = "GET"
+        h.path = "/"
+        buf = _io.StringIO()
+        with _ctx.redirect_stderr(buf):
+            self.assertFalse(h._cf_ok())
+        log = buf.getvalue()
+        self.assertIn("[cf-guard]", log)
+        self.assertIn("motivo=", log)
+        self.assertIn("firma", log)
+
     def test_rs256_kid_desconocido_rechazado(self):
         token = _cf_jwt_rs256(self.priv, "d" * 64, [security.CF_ACCESS_AUD],
                               int(time.time()) + 600, "sammi@example.com")

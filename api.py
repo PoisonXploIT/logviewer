@@ -1855,8 +1855,18 @@ class Handler(BaseHTTPRequestHandler):
         if security.cf_access_enabled():
             # Con Access configurado el header spoofeable ya no vale: hay que
             # traer un JWT validado (firma RS256 + aud + exp).
-            return security.verify_cf_access_jwt(
-                self.headers.get(security.CF_JWT_HEADER))["ok"]
+            result = security.verify_cf_access_jwt(
+                self.headers.get(security.CF_JWT_HEADER))
+            if not result["ok"]:
+                # Deja rastro del motivo en los logs del proceso: sin esto un
+                # fallo de validacion es un 403 mudo imposible de diagnosticar
+                # en remoto (asi paso con el parser de certs roto).
+                sys.stderr.write("[cf-guard] 403 %s %s motivo=%s\n"
+                                 % (getattr(self, "command", "-"),
+                                    urlparse(getattr(self, "path", "/")).path,
+                                    result["reason"]))
+                sys.stderr.flush()
+            return result["ok"]
         return bool(self.headers.get("Cf-Access-Authenticated-User-Email")
                     or self.headers.get("Cf-Access-Login-User"))
 
