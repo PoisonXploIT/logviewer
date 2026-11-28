@@ -1612,7 +1612,7 @@ def audit(action, user="local", ip=None, **details):
 
     user: quien la hizo. Desde S1 (2026-10-30), con CF_ACCESS_TEAM/CF_ACCESS_AUD
     la identidad sale del JWT de Cloudflare Access (Cf-Access-Jwt-Assertion),
-    verificado con firma Ed25519, aud y exp. Sin esa configuracion se sigue
+    verificado con firma RS256, aud y exp. Sin esa configuracion se sigue
     usando el header Cf-Access-Authenticated-User-Email, que es spoofeable
     (solo atribucion, no autenticacion); en local es "local".
     ip: direccion remota de la peticion (forensica: si el header esta
@@ -1782,7 +1782,7 @@ class Handler(BaseHTTPRequestHandler):
         Orden (S1, 2026-10-30): si estan definidas CF_ACCESS_TEAM y CF_ACCESS_AUD
         y 'cryptography' esta instalado, la identidad sale del JWT de Cloudflare
         Access (cabecera Cf-Access-Jwt-Assertion), verificado aqui: firma
-        Ed25519 contra los certs del equipo, aud == CF_ACCESS_AUD y exp no vencido.
+        RS256 contra las claves del equipo, aud == CF_ACCESS_AUD y exp no vencido.
         Si el JWT no cuadra, SE AUDITA y NO se usa el header
         Cf-Access-Authenticated-User-Email (es spoofeable): se cae a la cookie
         firmada por este proceso o a "local".
@@ -1851,10 +1851,10 @@ class Handler(BaseHTTPRequestHandler):
                                              SESSION_COOKIE)):
             return True
         # S1: con Access configurado, el header ya no basta: hay que traer un
-        # JWT de Access validado (firma Ed25519 + aud + exp).
+        # JWT de Access validado (firma RS256 + aud + exp).
         if security.cf_access_enabled():
             # Con Access configurado el header spoofeable ya no vale: hay que
-            # traer un JWT validado (firma Ed25519 + aud + exp).
+            # traer un JWT validado (firma RS256 + aud + exp).
             return security.verify_cf_access_jwt(
                 self.headers.get(security.CF_JWT_HEADER))["ok"]
         return bool(self.headers.get("Cf-Access-Authenticated-User-Email")

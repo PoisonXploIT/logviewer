@@ -2473,6 +2473,51 @@ def _cf_jwt(private_key, kid, aud, exp, email, alg="Ed25519"):
     return header + "." + payload + "." + sig
 
 
+def _cf_jwt_rs256(private_key, kid, aud, exp, email):
+    """JWT firmado con RS256 (PKCS#1 v1.5 + SHA-256): lo que firma Cloudflare
+    Access de verdad. La version anterior de la suite solo probaba Ed25519,
+    que no es el algoritmo real, y por eso no vio que el parser no cargaba
+    ninguna clave del endpoint."""
+    from cryptography.hazmat.primitives import hashes as _hashes
+    from cryptography.hazmat.primitives.asymmetric import padding as _padding
+    header = _b64url_no_pad(json.dumps({"alg": "RS256", "kid": kid,
+                                        "typ": "JWT"}).encode("utf-8"))
+    payload = _b64url_no_pad(json.dumps({"aud": aud, "exp": exp, "email": email,
+                                         "sub": "cf-user"}).encode("utf-8"))
+    sig = _b64url_no_pad(private_key.sign((header + "." + payload).encode("utf-8"),
+                                          _padding.PKCS1v15(), _hashes.SHA256()))
+    return header + "." + payload + "." + sig
+
+
+def _cf_jwk(public_key):
+    """JWK RSA (n/e en base64url) como los publica /cdn-cgi/access/certs."""
+    nums = public_key.public_numbers()
+    n = nums.n.to_bytes((nums.n.bit_length() + 7) // 8, "big")
+    e = nums.e.to_bytes((nums.e.bit_length() + 7) // 8, "big")
+    return {"kty": "RSA", "alg": "RS256", "use": "sig",
+            "n": _b64url_no_pad(n), "e": _b64url_no_pad(e)}
+
+
+def _selfsigned_pem(private_key):
+    """Certificado autofirmado en PEM (para probar la rama public_certs)."""
+    from datetime import datetime, timedelta, timezone as _tz
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes as _hashes
+    from cryptography.hazmat.primitives import serialization as _ser
+    from cryptography.x509.oid import NameOID
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "cf-test")])
+    now = datetime.now(_tz.utc)
+    cert = (x509.CertificateBuilder()
+            .subject_name(name).issuer_name(name)
+            .public_key(private_key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=1))
+            .sign(private_key, _hashes.SHA256()))
+    return cert.public_bytes(_ser.Encoding.PEM).decode("ascii")
+
+
+
 class TestCloudflareAccessJwt(unittest.TestCase):
     """S1 (2026-10-30): validacion REAL del JWT de Cloudflare Access (Ed25519).
 
@@ -2642,10 +2687,21 @@ class TestCloudflareAccessJwt(unittest.TestCase):
         self.assertFalse(security.verify_cf_access_jwt("a.b.c")["ok"])
 
     def test_certs_reales_se_parsean_del_json_de_access(self):
-        # Simula el JSON que publica /cdn-cgi/access/certs: kid + cert hex.
-        raw = self.priv.public_key().public_bytes_raw()
-        payload = json.dumps({"keys": [{"kid": "kid-hex", "cert": raw.hex()}],
-                              "max_age": 86400}).encode("utf-8")
+        # Formato REAL de /cdn-cgi/access/certs (verificado 2026-11-28 con
+        # curl): "keys" lleva JWK RSA (kty/alg/kid/n/e) y "public_certs" el
+        # PEM. La version anterior de este test inventaba keys[].cert en hex
+        # Ed25519 - un formato que el endpoint NO devuelve - y por eso la
+        # suite seguia verde mientras el visor rechazaba a todo el mundo.
+        from cryptography.hazmat.primitives.asymmetric import rsa as _rsa
+        priv = _rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        kid = "b" * 64
+        pem = _selfsigned_pem(priv)
+        payload = json.dumps({
+            "keys": [dict(_cf_jwk(priv.public_key()), kid=kid)],
+            "public_cert": {"kid": kid, "cert": pem},
+            "public_certs": [{"kid": kid, "cert": pem}],
+        }).encode("utf-8")
+
         class FakeResp:
             def read(self):
                 return payload
@@ -2656,16 +2712,29 @@ class TestCloudflareAccessJwt(unittest.TestCase):
         real_urlopen = security.urllib.request.urlopen
         security.urllib.request.urlopen = lambda *a, **k: FakeResp()
         try:
-            certs = security._fetch_cf_certs("https://fake.cloudflareaccess.com/cdn-cgi/access/certs")
+            certs = security._fetch_cf_certs(
+                "https://fake.cloudflareaccess.com/cdn-cgi/access/certs")
         finally:
             security.urllib.request.urlopen = real_urlopen
-        self.assertIn("kid-hex", certs)
-        self.assertIsInstance(certs["kid-hex"], Ed25519PublicKey)
-        # se cargan en el cache (como haria load_cf_certs tras la descarga real)
+        self.assertIn(kid, certs)
+        self.assertIsInstance(certs[kid], _rsa.RSAPublicKey)
         security.load_cf_certs(certs=certs)
-        token = _cf_jwt(self.priv, "kid-hex", [security.CF_ACCESS_AUD],
-                        int(time.time()) + 600, "sammi@example.com")
+        token = _cf_jwt_rs256(priv, kid, [security.CF_ACCESS_AUD],
+                              int(time.time()) + 600, "sammi@example.com")
         self.assertTrue(security.verify_cf_access_jwt(token)["ok"])
+
+    def test_parse_cf_certs_solo_con_cert_hex_no_da_claves(self):
+        # Regresion exacta del 403 masivo: keys[].cert no existe en el
+        # endpoint real, asi que ese formato (el que leia el modulo antes)
+        # debe quedarse en cero claves, no colarse como valido.
+        self.assertEqual(security._parse_cf_certs(
+            {"keys": [{"kid": "kid-hex", "cert": "aabbccdd"}]}), {})
+
+    def test_parse_cf_certs_tolera_basura(self):
+        for bad in (None, [], {}, {"keys": "x"}, {"keys": [None, 3]},
+                    {"public_certs": [{"kid": "", "cert": "x"}]},
+                    {"keys": [{"kid": "k", "kty": "RSA", "n": "", "e": ""}]}):
+            self.assertEqual(security._parse_cf_certs(bad), {})
 
     def test_rotacion_de_claves_se_refresca_el_cache(self):
         security.load_cf_certs(certs={})
@@ -2674,6 +2743,74 @@ class TestCloudflareAccessJwt(unittest.TestCase):
         self.assertFalse(security.verify_cf_access_jwt(token)["ok"])
         security.load_cf_certs(certs={self.kid: self.priv.public_key()})
         self.assertTrue(security.verify_cf_access_jwt(token)["ok"])
+
+
+class TestCloudflareAccessJwtRS256(unittest.TestCase):
+    """RS256 es el algoritmo REAL de Cloudflare Access: la suite solo cubria
+    Ed25519. Con RS256 se comprueba el camino que usa produccion."""
+
+    def setUp(self):
+        self._saved = (security.CF_ACCESS_TEAM, security.CF_ACCESS_AUD,
+                       dict(security.CF_CERTS), security.CF_CERTS_FETCHED_AT,
+                       security.CF_ACCESS_WARNED, security.REQUIRE_CF)
+        from cryptography.hazmat.primitives.asymmetric import rsa as _rsa
+        self.priv = _rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.other = _rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.kid = "c" * 64
+        security.CF_ACCESS_TEAM = "sammideblas.cloudflareaccess.com"
+        security.CF_ACCESS_AUD = "98feaf7cec69d7893e8dfb60bdb00086efb490c47c0a0a43faa554e5e627fe30"
+        security.load_cf_certs(certs={self.kid: self.priv.public_key()})
+
+    def tearDown(self):
+        (security.CF_ACCESS_TEAM, security.CF_ACCESS_AUD, security.CF_CERTS,
+         security.CF_CERTS_FETCHED_AT, security.CF_ACCESS_WARNED,
+         security.REQUIRE_CF) = self._saved
+
+    def _handler(self, headers):
+        h = object.__new__(server.Handler)
+        h.headers = headers
+        h.client_address = ("1.2.3.4", 12345)
+        return h
+
+    def test_rs256_valido_pasa_el_guard_y_da_identidad(self):
+        token = _cf_jwt_rs256(self.priv, self.kid, [security.CF_ACCESS_AUD],
+                              int(time.time()) + 600, "sammi@example.com")
+        self.assertTrue(security.verify_cf_access_jwt(token)["ok"])
+        security.REQUIRE_CF = True
+        h = self._handler({"Cf-Access-Jwt-Assertion": token})
+        self.assertTrue(h._cf_ok())
+        self.assertEqual(h._user(), "sammi@example.com")
+
+    def test_rs256_firma_de_otra_clave_rechazada(self):
+        token = _cf_jwt_rs256(self.other, self.kid, [security.CF_ACCESS_AUD],
+                              int(time.time()) + 600, "evil@evil.com")
+        result = security.verify_cf_access_jwt(token)
+        self.assertFalse(result["ok"])
+        self.assertIn("firma", result["reason"])
+
+    def test_rs256_kid_desconocido_rechazado(self):
+        token = _cf_jwt_rs256(self.priv, "d" * 64, [security.CF_ACCESS_AUD],
+                              int(time.time()) + 600, "sammi@example.com")
+        result = security.verify_cf_access_jwt(token)
+        self.assertFalse(result["ok"])
+        self.assertIn("kid", result["reason"])
+
+    def test_rs256_exp_y_aud(self):
+        exp = _cf_jwt_rs256(self.priv, self.kid, [security.CF_ACCESS_AUD],
+                            int(time.time()) - 60, "sammi@example.com")
+        self.assertIn("caducado", security.verify_cf_access_jwt(exp)["reason"])
+        aud = _cf_jwt_rs256(self.priv, self.kid, ["AUD-OTRO"],
+                            int(time.time()) + 600, "sammi@example.com")
+        self.assertIn("aud", security.verify_cf_access_jwt(aud)["reason"])
+
+    def test_alg_none_no_vale(self):
+        header = _b64url_no_pad(json.dumps({"alg": "none",
+                                           "kid": self.kid}).encode("utf-8"))
+        payload = _b64url_no_pad(json.dumps(
+            {"aud": [security.CF_ACCESS_AUD], "exp": int(time.time()) + 600,
+             "email": "evil@evil.com"}).encode("utf-8"))
+        result = security.verify_cf_access_jwt(header + "." + payload + ".")
+        self.assertFalse(result["ok"])
 
 
 class TestRateLimit(unittest.TestCase):

@@ -68,17 +68,28 @@ CSP_HTML = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 REQUIRE_CF = os.environ.get("LOGVIEWER_REQUIRE_CF") == "1"
 
 # ---------------------------------------------------------------------------
-# S1 (2026-10-30): validacion REAL del JWT de Cloudflare Access (Ed25519).
+# S1 (2026-10-30): validacion REAL del JWT de Cloudflare Access.
 # ---------------------------------------------------------------------------
-# Cloudflare Access firma la cabecera Cf-Access-Jwt-Assertion con Ed25519 y
-# publica las claves publicas en https://<team>.cloudflareaccess.com/cdn-cgi/access/certs
-# (JSON: {"keys": [{"kid": "...", "cert": "<hex 32 bytes>"}], "max_age": 86400}).
+# Cloudflare Access firma la cabecera Cf-Access-Jwt-Assertion con RS256 (RSA
+# 2048, PKCS#1 v1.5 + SHA-256) y publica las claves en
+# https://<team>.cloudflareaccess.com/cdn-cgi/access/certs con DOS formatos:
+#   "keys":         [{"kid": "<64 hex>", "kty": "RSA", "alg": "RS256",
+#                     "n": "<b64url>", "e": "AQAB"}]     <- JWK que valida el JWT
+#   "public_certs": [{"kid": "<64 hex>", "cert": "-----BEGIN CERTIFICATE..."}]
+# El endpoint NO manda certificados dentro de "keys": una version anterior de
+# este modulo leia keys[].cert como hex Ed25519, no encontraba ninguna clave y
+# toda peticion autenticada acababa en 403 "acceso directo no permitido".
+# Se aceptan los dos formatos (y Ed25519 como caso secundario).
 # Con esto la identidad deja de depender del header spoofeable
 # Cf-Access-Authenticated-User-Email.
 try:
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     HAS_CRYPTOGRAPHY = True
 except ImportError:      # la libreria no esta: se mantiene el fallback HMAC
+    x509 = hashes = padding = rsa = None
     Ed25519PublicKey = None
     HAS_CRYPTOGRAPHY = False
 
@@ -114,7 +125,7 @@ def cf_certs_url(team=None):
 
 
 def _fetch_cf_certs(url=None):
-    """Descarga los certs Ed25519 del equipo. Devuelve {} si la red falla.
+    """Descarga las claves publicas del equipo de Access. {} si la red falla.
     La red esta cerrada en este entorno: la funcion debe ser tolerante."""
     url = url or cf_certs_url()
     if not url or not HAS_CRYPTOGRAPHY:
@@ -125,19 +136,7 @@ def _fetch_cf_certs(url=None):
             data = json.loads(resp.read().decode("utf-8"))
     except (HTTPError, URLError, OSError, ValueError, TimeoutError):
         return {}
-    out = {}
-    for item in (data.get("keys") or []):
-        if not isinstance(item, dict):
-            continue
-        kid = str(item.get("kid") or "").strip()
-        cert = str(item.get("cert") or "").strip()
-        if not kid or not cert:
-            continue
-        try:
-            out[kid] = Ed25519PublicKey.from_public_bytes(bytes.fromhex(cert))
-        except (ValueError, TypeError, OSError):
-            continue
-    return out
+    return _parse_cf_certs(data)
 
 
 def load_cf_certs(force=False, certs=None, url=None):
@@ -167,8 +166,76 @@ def _b64url_decode(part):
     return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
 
 
+def _parse_cf_certs(data):
+    """Convierte el JSON de /cdn-cgi/access/certs en {kid: clave publica}.
+
+    Acepta los dos formatos que publica el mismo endpoint: JWK en "keys"
+    (kty RSA con n/e, o OKP Ed25519 con x) y certificados PEM en
+    "public_certs"/"public_cert". Es pura (sin red) para poder testearla.
+    """
+    out = {}
+    if not isinstance(data, dict) or not HAS_CRYPTOGRAPHY:
+        return out
+    for item in (data.get("keys") or []):
+        if not isinstance(item, dict):
+            continue
+        kid = str(item.get("kid") or "").strip()
+        if not kid:
+            continue
+        kty = str(item.get("kty") or "").upper()
+        try:
+            if kty == "RSA":
+                n = str(item.get("n") or "").strip()
+                e = str(item.get("e") or "").strip()
+                if not n or not e:
+                    continue
+                key = rsa.RSAPublicNumbers(
+                    int.from_bytes(_b64url_decode(e), "big"),
+                    int.from_bytes(_b64url_decode(n), "big")).public_key()
+            elif kty == "OKP" and str(item.get("crv") or "") == "Ed25519":
+                x = str(item.get("x") or "").strip()
+                if not x:
+                    continue
+                key = Ed25519PublicKey.from_public_bytes(_b64url_decode(x))
+            else:
+                continue
+        except (ValueError, TypeError, binascii.Error, KeyError):
+            continue
+        out[kid] = key
+    pems = [c for c in (data.get("public_certs") or []) if isinstance(c, dict)]
+    if isinstance(data.get("public_cert"), dict):
+        pems.append(data["public_cert"])
+    for item in pems:
+        kid = str(item.get("kid") or "").strip()
+        pem = str(item.get("cert") or "").strip()
+        if not kid or not pem:
+            continue
+        try:
+            pem_key = x509.load_pem_x509_certificate(
+                pem.encode("utf-8")).public_key()
+        except (ValueError, TypeError):
+            continue
+        out.setdefault(kid, pem_key)
+    return out
+
+
+def _verify_signature(key, signature, message):
+    """Valida la firma del JWT con la clave publica del kid.
+
+    Cloudflare firma con RS256 (RSA PKCS#1 v1.5 + SHA-256); Ed25519 se
+    mantiene por compatibilidad con despliegues antiguos.
+    """
+    if Ed25519PublicKey is not None and isinstance(key, Ed25519PublicKey):
+        key.verify(signature, message)
+        return True
+    if rsa is not None and isinstance(key, rsa.RSAPublicKey):
+        key.verify(signature, message, padding.PKCS1v15(), hashes.SHA256())
+        return True
+    raise ValueError("tipo de clave no soportado")
+
+
 def verify_cf_access_jwt(token, now=None):
-    """Verifica el JWT de Cloudflare Access: firma Ed25519, aud y exp.
+    """Verifica el JWT de Cloudflare Access: firma RS256, aud y exp.
 
     Devuelve {"ok": bool, "user": str|None, "reason": str}. Nunca lanza: un
     JWT raro (mal formado, kid desconocido, red caída) es un rechazo."""
@@ -203,9 +270,11 @@ def verify_cf_access_jwt(token, now=None):
         return {"ok": False, "user": None,
                 "reason": "kid %s no esta entre los certs del equipo" % (kid or "(sin kid)")}
     try:
-        key.verify(signature, (parts[0] + "." + parts[1]).encode("utf-8"))
+        _verify_signature(key, signature,
+                          (parts[0] + "." + parts[1]).encode("utf-8"))
     except Exception:
-        return {"ok": False, "user": None, "reason": "firma Ed25519 invalida"}
+        return {"ok": False, "user": None,
+                "reason": "firma del JWT invalida (RS256/Ed25519)"}
     aud = claims.get("aud")
     aud_list = aud if isinstance(aud, list) else [aud]
     if CF_ACCESS_AUD not in aud_list:
