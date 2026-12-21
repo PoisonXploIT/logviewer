@@ -1565,6 +1565,7 @@ function setSplunkVisible(v) {
   const go = document.getElementById("splunk-go");
   ta.classList.toggle("hidden", !v);
   go.classList.toggle("hidden", !v);
+  if (v) document.getElementById("integrations").open = true;
 }
 
 /* ---------- P3.2: modo 'seguir archivo' (allowlist de directorios) ---------- */
@@ -1575,6 +1576,7 @@ function setFollowVisible(v) {
   document.getElementById("follow-note").classList.toggle("hidden", !!v);
   document.getElementById("follow-path").hidden = !v;
   document.getElementById("follow-go").hidden = !v;
+  if (v) document.getElementById("integrations").open = true;
 }
 
 async function runFollowFile() {
@@ -1838,6 +1840,7 @@ function renderSessions() {
   el.querySelectorAll(".session-item").forEach((item) => {
     item.addEventListener("click", (e) => {
       if (e.target.closest(".session-remove")) return;
+      closeSidebar();
       switchSession(item.dataset.name);
     });
   });
@@ -2073,6 +2076,8 @@ function renderChipsFromTops() {
 }
 
 async function clearView() {
+  const n = app.sessions.length;
+  if (n > 1 && !confirm("¿Quitar los " + n + " archivos cargados?")) return;
   if (tail.on()) {
     try { await api.watch(tail.name, false); } catch (e) { /* */ }
     tail.stop();
@@ -2250,8 +2255,43 @@ function togglePresent() {
   }
 }
 
+/* ---------- UI 2.1: ventanas (foco, Tab y Escape) ---------- */
+function openModal() {
+  return document.querySelector(".modal-backdrop:not(.hidden)");
+}
+
+// Tab y Mayus+Tab dan la vuelta dentro de la ventana abierta
+function trapTab(modal, e) {
+  const items = [...modal.querySelectorAll("button, input, select, textarea, a[href]")]
+    .filter((x) => !x.disabled && x.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  const cur = document.activeElement;
+  const out = !modal.contains(cur);
+  if (e.shiftKey && (cur === first || out)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (cur === last || out)) { e.preventDefault(); first.focus(); }
+}
+
+// Al abrir una ventana el foco entra en ella; al cerrarla vuelve a donde estaba
+function watchModals() {
+  document.querySelectorAll(".modal-backdrop").forEach((m) => {
+    let open = false, back = null;
+    new MutationObserver(() => {
+      const now = !m.classList.contains("hidden");
+      if (now === open) return;
+      open = now;
+      if (now) {
+        back = document.activeElement;
+        if (!m.contains(back)) m.querySelector(".modal-head .icon-btn").focus();
+      } else if (back && back.isConnected) back.focus();
+    }).observe(m, { attributes: true, attributeFilter: ["class"] });
+  });
+}
+
+
 /* ---------- cableado ---------- */
 function wire() {
+  watchModals();
   const fileInput = document.getElementById("file");
 
   // Si el logo no carga, se oculta (sin handler inline: CSP estricta)
@@ -2399,6 +2439,12 @@ function wire() {
     (e) => histClick(e));
   document.getElementById("hiscanvas").addEventListener("mousemove", histHover);
 
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (app.active) drawHistogram(); }, 150);
+  });
+
   // P3.2: en movil la sidebar es un drawer lateral
   const sideBtn = document.getElementById("btn-sidebar");
   const sideBackdrop = document.getElementById("side-backdrop");
@@ -2530,13 +2576,16 @@ function wire() {
     // (p. ej. 't' de 'http' en la URL del LLM activaba el tail).
     const inField = /^(input|textarea|select)$/i.test(e.target.tagName)
       || (e.target && e.target.isContentEditable);
+    const modal = openModal();
+    if (modal && e.key === "Tab") { trapTab(modal, e); return; }
     if (e.key === "Escape") {
-      if (!drawer.closed) drawer.close();
+      if (modal) modal.querySelector(".modal-head .icon-btn").click();
+      else if (!drawer.closed) drawer.close();
       else if (document.body.classList.contains("side-open")) closeSidebar();
       else if (document.body.classList.contains("present")) togglePresent();
       return;
     }
-    if (inField) return;
+    if (inField || modal) return;
     const k = e.key.toLowerCase();
     if (k === "p") { e.preventDefault(); togglePresent(); }
     else if (k === "t") { e.preventDefault(); toggleTail(); }

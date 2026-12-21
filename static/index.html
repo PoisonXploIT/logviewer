@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visor de Logs Unificado</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/styles.css?v=16">
+<link rel="stylesheet" href="/static/styles.css?v=17">
 </head>
 <body>
 
@@ -132,12 +132,39 @@
 <div id="side-backdrop" class="side-backdrop hidden" aria-hidden="true"></div>
 <div class="app-body">
   <a class="skip-link" href="#tblwrap">Saltar a la tabla de resultados</a>
-  <aside id="sidebar" class="sidebar" aria-label="Acciones">
-    <nav class="side-nav">
-      <button id="act-load" class="side-btn">
-        <svg class="icon"><use href="#i-upload"></use></svg>
-        <span>Cargar archivo</span>
+  <aside id="sidebar" class="sidebar" aria-label="Archivos y herramientas">
+    <button id="act-load" class="btn primary side-load">
+      <svg class="icon"><use href="#i-upload"></use></svg>
+      <span>Cargar archivo</span>
+    </button>
+
+    <div id="progress-list" class="progress-list hidden"></div>
+
+    <div class="sessions-wrap">
+      <div class="side-head">
+        <span class="sessions-label">Archivos</span>
+        <button id="act-clear" class="side-link" disabled
+                title="Quitar todos los archivos cargados">Quitar todos</button>
+      </div>
+      <div id="sessions" class="sessions"></div>
+      <div id="filecard" class="filecard hidden">
+        <div id="file-name" class="file-name" hidden></div>
+        <div id="file-fmt" class="file-fmt hidden"></div>
+        <div id="file-meta" class="file-meta"></div>
+      </div>
+    </div>
+
+    <div class="presets-wrap">
+      <div class="presets-label">Vistas guardadas</div>
+      <div id="presets" class="presets"></div>
+      <button id="preset-save" class="btn ghost" disabled>
+        <svg class="icon"><use href="#i-check"></use></svg>
+        Guardar vista actual
       </button>
+    </div>
+
+    <nav class="side-nav" aria-label="Herramientas">
+      <div class="side-label">Herramientas</div>
       <button id="act-tail" class="side-btn" disabled
               title="Seguir las lineas nuevas del archivo activo">
         <svg class="icon"><use href="#i-tail"></use></svg>
@@ -145,7 +172,7 @@
       </button>
       <button id="act-export" class="side-btn" disabled>
         <svg class="icon"><use href="#i-download"></use></svg>
-        <span>Exportar CSV</span>
+        <span>Exportar</span>
       </button>
       <button id="act-diagnose" class="side-btn hidden" disabled
               title="Resumen con el LLM local de todas las lineas de error">
@@ -162,12 +189,10 @@
         <svg class="icon"><use href="#i-alert"></use></svg>
         <span>Dashboard SOC</span>
       </button>
-      <button id="act-clear" class="side-btn" disabled>
-        <svg class="icon"><use href="#i-trash"></use></svg>
-        <span>Limpiar</span>
-      </button>
     </nav>
 
+    <details id="integrations" class="side-fold">
+      <summary>Integraciones</summary>
     <!-- Fase 13: ingesta desde Splunk local. Con splunk:false se muestra
          el aviso del operador (sin caja SPL); con splunk:true, la caja -->
     <div id="splunk-wrap" class="splunk-wrap hidden">
@@ -198,28 +223,7 @@
       <span id="follow-status" class="muted" role="status"></span>
     </div>
 
-    <div id="filecard" class="filecard hidden">
-      <div class="filecard-label">Archivo activo</div>
-      <div id="file-name" class="file-name"></div>
-      <div id="file-fmt" class="file-fmt hidden"></div>
-      <div id="file-meta" class="file-meta"></div>
-    </div>
-
-    <div id="progress-list" class="progress-list hidden"></div>
-
-    <div class="sessions-wrap">
-      <div class="sessions-label">Sesiones</div>
-      <div id="sessions" class="sessions"></div>
-    </div>
-
-    <div class="presets-wrap">
-      <div class="presets-label">Vistas guardadas</div>
-      <div id="presets" class="presets"></div>
-      <button id="preset-save" class="btn ghost" disabled>
-        <svg class="icon"><use href="#i-check"></use></svg>
-        Guardar vista actual
-      </button>
-    </div>
+    </details>
 
     <div class="audit-wrap">
       <button id="audit-toggle" class="filters-toggle" aria-expanded="false" aria-controls="audit-body">
@@ -232,7 +236,7 @@
     </div>
 
     <div class="sidebar-foot">
-      <span class="muted">v{{APP_VERSION}} · SSRF secure</span>
+      <span class="muted">v{{APP_VERSION}}</span>
     </div>
   </aside>
 
@@ -251,7 +255,7 @@
       <ol class="guide">
         <li>Carga uno o varios archivos (Apache/NCS, W3C, JSON, syslog,
           genérico o RAW; plano o comprimido).</li>
-        <li>Cambia entre ellos desde el panel de sesiones.</li>
+        <li>Cambia entre ellos en la lista Archivos.</li>
         <li>Filtra por nivel, código, IP, path, fecha o texto libre.</li>
         <li>Exporta las filas filtradas a CSV.</li>
       </ol>
@@ -478,7 +482,7 @@
 
 <!-- Fase 10B: editor de runbooks -->
 <div id="rb-modal" class="modal-backdrop hidden">
-  <div class="modal-panel" role="dialog" aria-label="Editor de runbook">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Editor de runbook">
     <div class="modal-head">
       <h2 id="rb-modal-title">Nuevo runbook</h2>
       <button id="rb-modal-close" class="icon-btn" aria-label="Cerrar editor">
@@ -521,7 +525,7 @@
 
 <!-- Ajustes del LLM local (config editable desde la UI) -->
 <div id="llm-modal" class="modal-backdrop hidden">
-  <div class="modal-panel" role="dialog" aria-label="Ajustes del LLM local">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Ajustes del LLM local">
     <div class="modal-head">
       <h2>Ajustes del LLM local</h2>
       <button id="llm-modal-close" class="icon-btn" aria-label="Cerrar ajustes">
@@ -553,8 +557,8 @@
 
 <!-- Diagnostico rapido (Fase 12C) -->
 <!-- P4.1: correlacion alertas <-> triage por firma -->
-<div id="corr-modal" class="modal-backdrop hidden">
-  <div class="modal-panel" role="dialog" aria-label="Correlacion de alertas y triage">
+<div id="corr-modal" class="modal-backdrop modal-wide hidden">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Correlacion de alertas y triage">
     <div class="modal-head">
       <h2>Correlación SOC: alertas x triage</h2>
       <button id="corr-close" class="icon-btn" aria-label="Cerrar correlacion">
@@ -574,8 +578,8 @@
 
 <!-- P4.2: dashboard SOC (severidad, fuente, tarea). El agregado lo hace
      el servidor; aqui solo se pinta el JSON de /api/soc/dashboard. -->
-<div id="soc-modal" class="modal-backdrop hidden">
-  <div class="modal-panel" role="dialog" aria-label="Dashboard SOC">
+<div id="soc-modal" class="modal-backdrop modal-wide hidden">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Dashboard SOC">
     <div class="modal-head">
       <h2>Dashboard SOC</h2>
       <button id="soc-close" class="icon-btn" aria-label="Cerrar dashboard">
@@ -627,7 +631,7 @@
 </div>
 
 <div id="diag-modal" class="modal-backdrop hidden">
-  <div class="modal-panel" role="dialog" aria-label="Diagnostico rapido">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Diagnostico rapido">
     <div class="modal-head">
       <h2>Diagnóstico rápido</h2>
       <button id="diag-close" class="icon-btn" aria-label="Cerrar diagnostico">
@@ -643,7 +647,7 @@
 
 <!-- Guia de uso -->
 <div id="help-modal" class="modal-backdrop hidden">
-  <div class="modal-panel" role="dialog" aria-label="Guia de uso">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Guia de uso">
     <div class="modal-head">
       <h2>Guía de uso</h2>
       <button id="help-close" class="icon-btn" aria-label="Cerrar ayuda">
@@ -654,7 +658,7 @@
       <h3>Cargar un log</h3>
       <p>Usa el botón "Cargar archivo" de la barra lateral para subir uno o
         varios archivos (acepta .gz, .bz2, .xz y .zip). Cada archivo es una
-        sesión; la activa se cambia en la lista "Sesiones".</p>
+        sesión; la activa se cambia en la lista "Archivos".</p>
       <h3>Filtrar</h3>
       <p>La barra de filtros sobre la tabla combina IP, ruta, texto libre,
         nivel, código y rango de fechas. Con coma pones varios valores
@@ -668,7 +672,7 @@
         la línea completa; "Copiar línea completa" la lleva al portapapeles.</p>
       <h3>Seguir un archivo (modo 'seguir archivo')</h3>
       <p>Permite abrir un log por ruta y hacer tail del original sin subirlo.
-        Esta <strong>desactivada por defecto</strong>: solo funciona si el
+        Está <strong>desactivada por defecto</strong>: solo funciona si el
         operador define la variable de entorno <code>LOGVIEWER_TAIL_DIRS</code>
         con los directorios permitidos (separados por coma). Cualquier ruta
         fuera de esa allowlist se rechaza.</p>
@@ -694,7 +698,7 @@
         avisa de que es función local). Al abrir una fila, el botón
         "Analizar" envía SOLO esa línea al modelo local y muestra la
         respuesta; si repites la misma pregunta sale de cache, marcada con
-        [cache]. El idioma se elige en los ajustes del LLM (engranaje de la
+        [cache]. El idioma se elige en los ajustes del LLM (icono de ajustes de la
         cabecera): "Auto" responde en el idioma de la línea, o Español /
         Inglés fijo.</p>
       <h3>Diagnóstico rápido</h3>
@@ -724,7 +728,7 @@
       <ol>
         <li>Arranca tu modelo local (p. ej. <code>llama-server</code> en un
           puerto como 8096).</li>
-        <li>En el visor, abre los ajustes del LLM (engranaje de la
+        <li>En el visor, abre los ajustes del LLM (icono de ajustes de la
           cabecera).</li>
         <li>Pon la URL base del modelo (p. ej.
           <code>http://127.0.0.1:8096/v1</code>), el nombre del modelo y un
@@ -748,6 +752,6 @@
 <input type="file" id="file" multiple hidden>
 
 <script src="/static/vendor/chart.min.js?v=4"></script>
-<script src="/static/app.js?v=23"></script>
+<script src="/static/app.js?v=24"></script>
 </body>
 </html>
