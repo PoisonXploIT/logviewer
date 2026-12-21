@@ -1068,7 +1068,9 @@ async function renderHistogram() {
 function drawHistogram() {
   const cv = document.getElementById("hiscanvas");
   if (!cv) return;
-  const W = Math.max(300, cv.parentElement.clientWidth - 2);
+  const ps = getComputedStyle(cv.parentElement);
+  const W = Math.max(120, cv.parentElement.clientWidth
+    - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight));
   const H = 90;
   const dpr = window.devicePixelRatio || 1;
   cv.width = W * dpr; cv.height = H * dpr;
@@ -1079,7 +1081,7 @@ function drawHistogram() {
   const buckets = app.hist || [];
   if (!buckets.length) {
     ctx.fillStyle = getComputedStyle(document.body)
-      .getPropertyValue("--muted") || "#888";
+      .getPropertyValue("--mut") || "#888";
     ctx.font = "12px sans-serif";
     ctx.fillText("Sin datos con fecha", 10, H / 2);
     return;

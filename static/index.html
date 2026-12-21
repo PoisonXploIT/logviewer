@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visor de Logs Unificado</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/styles.css?v=13">
+<link rel="stylesheet" href="/static/styles.css?v=14">
 </head>
 <body>
 
@@ -147,12 +147,12 @@
       <button id="act-diagnose" class="side-btn hidden" disabled
               title="Resumen con el LLM local de todas las lineas de error">
         <svg class="icon"><use href="#i-alert"></use></svg>
-        <span>Diagnostico rapido</span>
+        <span>Diagnóstico rápido</span>
       </button>
       <button id="act-correlate" class="side-btn hidden"
               title="Cruza alertas.jsonl con triage.log por firma (SOC)">
         <svg class="icon"><use href="#i-alert"></use></svg>
-        <span>Correlacion SOC</span>
+        <span>Correlación SOC</span>
       </button>
       <button id="act-soc" class="side-btn hidden"
               title="Dashboard SOC: alertas por severidad, fuente y tarea">
@@ -237,7 +237,7 @@
     <!-- Estado vacio -->
     <section id="empty" class="empty">
       <svg class="empty-icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
-      <h2>Ningun archivo cargado</h2>
+      <h2>Ningún archivo cargado</h2>
       <p class="muted">Arrastra uno o varios archivos de logs a esta zona o
       elige del equipo. Admite varios a la vez y formatos comprimidos
       (.gz, .bz2, .xz, .zip).</p>
@@ -309,7 +309,7 @@
           <table>
             <thead><tr>
               <th>Veces</th><th>Plantilla</th><th>Primera vez</th>
-              <th>Ultima vez</th><th>Ejemplo</th>
+              <th>Última vez</th><th>Ejemplo</th>
             </tr></thead>
             <tbody id="tpl-tbody"></tbody>
           </table>
@@ -362,7 +362,7 @@
         <div id="cols-panel" class="cols-panel hidden">
           <div class="cols-help muted">
             Pulsa una columna para mostrarla o ocultarla; 'sube' y 'baja'
-            cambian su orden. El orden y la seleccion se guardan en la URL
+            cambian su orden. El orden y la selección se guardan en la URL
             (cols=) y en este navegador.
           </div>
           <div id="cols-list" class="cols-list"></div>
@@ -375,7 +375,7 @@
         <div id="no-results" class="no-results hidden">
           <svg class="icon" aria-hidden="true"><use href="#i-filter"></use></svg>
           <p class="no-results-msg">0 filas con estos filtros.</p>
-          <p class="muted">Ninguna linea coincide con lo que has filtrado.
+          <p class="muted">Ninguna línea coincide con lo que has filtrado.
           Limpia los filtros o cambia de archivo.</p>
           <button id="no-results-clear" class="btn ghost">Limpiar filtros</button>
         </div>
@@ -483,8 +483,8 @@
       </select></label>
     <label>Severidad sugerida
       <select id="rbf-severidad">
-        <option value="">Sin asignar</option>
-        <option value="CRIT">Critica (CRIT)</option>
+<option value="">Sin asignar</option>
+        <option value="CRIT">Crítica (CRIT)</option>
         <option value="ERR">Alta (ERR)</option>
         <option value="WRN">Media/baja (WRN)</option>
         <option value="INF">Info (INF)</option>
@@ -495,7 +495,7 @@
       <input id="rbf-causa" autocomplete="off"></label>
     <label>Solución
       <input id="rbf-solucion" autocomplete="off"></label>
-    <label>Accion recomendada
+    <label>Acción recomendada
       <input id="rbf-accion" autocomplete="off"></label>
     <label>Referencia interna
       <input id="rbf-ref" autocomplete="off"></label>
@@ -527,9 +527,9 @@
       <input id="llmf-timeout" type="number" min="1" value="45"></label>
     <label>Idioma de la respuesta
       <select id="llmf-lang">
-        <option value="auto">Auto (idioma de la linea)</option>
-        <option value="es">Espanol</option>
-        <option value="en">Ingles</option>
+        <option value="auto">Auto (idioma de la línea)</option>
+        <option value="es">Español</option>
+        <option value="en">Inglés</option>
       </select></label>
     <div class="modal-actions">
       <button id="llm-save" class="btn">Guardar</button>
@@ -543,7 +543,7 @@
 <div id="corr-modal" class="modal-backdrop hidden">
   <div class="modal-panel" role="dialog" aria-label="Correlacion de alertas y triage">
     <div class="modal-head">
-      <h2>Correlacion SOC: alertas x triage</h2>
+      <h2>Correlación SOC: alertas x triage</h2>
       <button id="corr-close" class="icon-btn" aria-label="Cerrar correlacion">
         <svg class="icon"><use href="#i-x"></use></svg>
       </button>
@@ -573,8 +573,8 @@
     <div class="soc-filters">
       <label>Severidad
         <select id="soc-sev">
-          <option value="">Todas</option>
-          <option value="CRIT">Critica (CRIT)</option>
+<option value="">Todas</option>
+          <option value="CRIT">Crítica (CRIT)</option>
           <option value="ERR">Alta (ERR)</option>
           <option value="WRN">Media/baja (WRN)</option>
           <option value="INF">Info (INF)</option>
@@ -616,14 +616,14 @@
 <div id="diag-modal" class="modal-backdrop hidden">
   <div class="modal-panel" role="dialog" aria-label="Diagnostico rapido">
     <div class="modal-head">
-      <h2>Diagnostico rapido</h2>
+      <h2>Diagnóstico rápido</h2>
       <button id="diag-close" class="icon-btn" aria-label="Cerrar diagnostico">
         <svg class="icon"><use href="#i-x"></use></svg>
       </button>
     </div>
     <p id="diag-status" role="status" class="muted">&nbsp;</p>
     <pre id="diag-conclusion" class="diag-conclusion hidden"></pre>
-    <h3 class="diag-h">Plantillas mas frecuentes</h3>
+    <h3 class="diag-h">Plantillas más frecuentes</h3>
     <ol id="diag-top" class="diag-top hidden"></ol>
   </div>
 </div>
@@ -632,27 +632,27 @@
 <div id="help-modal" class="modal-backdrop hidden">
   <div class="modal-panel" role="dialog" aria-label="Guia de uso">
     <div class="modal-head">
-      <h2>Guia de uso</h2>
+      <h2>Guía de uso</h2>
       <button id="help-close" class="icon-btn" aria-label="Cerrar ayuda">
         <svg class="icon"><use href="#i-x"></use></svg>
       </button>
     </div>
     <div class="help-body">
       <h3>Cargar un log</h3>
-      <p>Usa el boton "Cargar archivo" de la barra lateral para subir uno o
+      <p>Usa el botón "Cargar archivo" de la barra lateral para subir uno o
         varios archivos (acepta .gz, .bz2, .xz y .zip). Cada archivo es una
-        sesion; la activa se cambia en la lista "Sesiones".</p>
+        sesión; la activa se cambia en la lista "Sesiones".</p>
       <h3>Filtrar</h3>
       <p>La barra de filtros sobre la tabla combina IP, ruta, texto libre,
-        nivel, codigo y rango de fechas. Con coma pones varios valores
+        nivel, código y rango de fechas. Con coma pones varios valores
         (OR) y con prefijo "!" excluyes (p. ej. !10.0.0.5). La tecla "/"
         lleva el foco al texto libre.</p>
-      <h3>Ver contexto de una linea</h3>
-      <p>Clic en cualquier fila abre el drawer de detalle; el boton "Ver
-        contexto" muestra las lineas anteriores y posteriores del archivo
+      <h3>Ver contexto de una línea</h3>
+      <p>Clic en cualquier fila abre el drawer de detalle; el botón "Ver
+        contexto" muestra las líneas anteriores y posteriores del archivo
         original con la actual resaltada. El drawer muestra una vista previa
-        de la linea raw (600 caracteres) y el boton "Mostrar todo" despliega
-        la linea completa; "Copiar linea completa" la lleva al portapapeles.</p>
+        de la línea raw (600 caracteres) y el botón "Mostrar todo" despliega
+        la línea completa; "Copiar línea completa" la lleva al portapapeles.</p>
       <h3>Seguir un archivo (modo 'seguir archivo')</h3>
       <p>Permite abrir un log por ruta y hacer tail del original sin subirlo.
         Esta <strong>desactivada por defecto</strong>: solo funciona si el
@@ -660,52 +660,52 @@
         con los directorios permitidos (separados por coma). Cualquier ruta
         fuera de esa allowlist se rechaza.</p>
       <h3>Atajos de teclado</h3>
-      <p><code>j</code> / <code>k</code>: pagina siguiente / anterior.
+      <p><code>j</code> / <code>k</code>: página siguiente / anterior.
         <code>[</code> / <code>]</code>: recorrer los campos de filtro.
         <code>/</code>: texto libre. <code>t</code>: tail en vivo.
-        <code>e</code>: exportar. <code>p</code>: modo presentacion.
-        <code>Esc</code>: cerrar drawer, panel lateral o presentacion.</p>
+        <code>e</code>: exportar. <code>p</code>: modo presentación.
+        <code>Esc</code>: cerrar drawer, panel lateral o presentación.</p>
       <h3>Tail en vivo</h3>
-      <p>El boton "Tail en vivo" (o la tecla t) sigue las lineas nuevas:
+      <p>El botón "Tail en vivo" (o la tecla t) sigue las líneas nuevas:
         el indicador LIVE parpadea mientras entran datos y la tabla se
         actualiza sola. Vuelve a pulsarlo para apagarlo.</p>
       <h3>Exportar</h3>
-      <p>El boton "Exportar" (o la tecla e) descarga las filas filtradas en
+      <p>El botón "Exportar" (o la tecla e) descarga las filas filtradas en
         CSV o JSON Lines, sin pasar por el navegador entero: el servidor
-        lo envia en streaming.</p>
+        lo envía en streaming.</p>
       <h3>Analizar con LLM local</h3>
-      <p>Esta es una funcion <strong>SOLO local</strong> (por seguridad): el
-        LLM corre en tu propia maquina y no envia ningun dato a internet.
-        Solo esta disponible cuando el servidor del visor esta en el mismo
-        equipo que el modelo. En la version web desplegada no aparece (o te
-        avisa de que es funcion local). Al abrir una fila, el boton
-        "Analizar" envia SOLO esa linea al modelo local y muestra la
+      <p>Esta es una función <strong>SOLO local</strong> (por seguridad): el
+        LLM corre en tu propia máquina y no envía ningún dato a internet.
+        Solo está disponible cuando el servidor del visor está en el mismo
+        equipo que el modelo. En la versión web desplegada no aparece (o te
+        avisa de que es función local). Al abrir una fila, el botón
+        "Analizar" envía SOLO esa línea al modelo local y muestra la
         respuesta; si repites la misma pregunta sale de cache, marcada con
         [cache]. El idioma se elige en los ajustes del LLM (engranaje de la
-        cabecera): "Auto" responde en el idioma de la linea, o Espanol /
-        Ingles fijo.</p>
-      <h3>Diagnostico rapido</h3>
-      <p>Igual que "Analizar", es una funcion <strong>SOLO local</strong>.
-        El boton (icono de alerta en la barra lateral) manda las plantillas
-        unicas de error del dataset activo (no las miles de lineas sueltas)
-        al LLM local y devuelve una conclusion con las plantillas mas
-        frecuentes y su linea de ejemplo. Sirve para ver el bosque en vez
+        cabecera): "Auto" responde en el idioma de la línea, o Español /
+        Inglés fijo.</p>
+      <h3>Diagnóstico rápido</h3>
+      <p>Igual que "Analizar", es una función <strong>SOLO local</strong>.
+        El botón (icono de alerta en la barra lateral) manda las plantillas
+        únicas de error del dataset activo (no las miles de líneas sueltas)
+        al LLM local y devuelve una conclusion con las plantillas más
+        frecuentes y su línea de ejemplo. Sirve para ver el bosque en vez
         de 204 errores sueltos. La primera vez tarda (el modelo razona);
         las siguientes salen de cache. Requiere LLM configurado.</p>
       <h3>Importar de Splunk</h3>
-      <p>Esta seccion es <strong>SOLO local</strong> en la practica (por
+      <p>Esta sección es <strong>SOLO local</strong> en la práctica (por
         seguridad y porque tu Splunk suele estar en tu red). Conecta el
         visor a tu propio Splunk local y deja pegar una query SPL para
-        cargar su resultado como un dataset mas (filtrar, exportar y
+        cargar su resultado como un dataset más (filtrar, exportar y
         diagnosticar igual que un archivo). El SPL es quien filtra y
         agrega; el visor solo trae lo que pidas (tope de filas). La
-        conexion la configura el operador del servidor (SPLUNK_URL): no se
+        conexión la configura el operador del servidor (SPLUNK_URL): no se
         conecta a Splunks de terceros. Para eventos JSON de Azure AD
         (sourcetype ms:aad:signin) recuerda usar <code>| spath</code> para
         extraer los campos (userPrincipalName, ipAddress, failureReason)
         que van dentro del campo _raw.</p>
       <h3>Configurar el LLM local</h3>
-      <p>El visor necesita un modelo que corra en tu maquina (LM Studio,
+      <p>El visor necesita un modelo que corra en tu máquina (LM Studio,
         Ollama o llama.cpp) con API OpenAI-compatible en
         <code>127.0.0.1</code>. Pasos:</p>
       <ol>
@@ -716,15 +716,15 @@
         <li>Pon la URL base del modelo (p. ej.
           <code>http://127.0.0.1:8096/v1</code>), el nombre del modelo y un
           timeout generoso (los modelos de razonamiento tardan).</li>
-        <li>Elige el idioma de respuesta (Auto / Espanol / Ingles) y guarda.</li>
+        <li>Elige el idioma de respuesta (Auto / Español / Inglés) y guarda.</li>
       </ol>
       <p>Por seguridad, el destino del LLM solo puede ser loopback
         (localhost/127.x): no se permite apuntar a servidores externos.</p>
       <h3>Configurar Splunk</h3>
-      <p>La conexion a Splunk la define el operador con variables de
+      <p>La conexión a Splunk la define el operador con variables de
         entorno (SPLUNK_URL, SPLUNK_USER, SPLUNK_PASS), no desde la UI. En
         local, SPLUNK_URL suele ser <code>https://localhost:8089</code>.
-        Cuando esta configurado, aparece la seccion "Importar de Splunk"
+        Cuando está configurado, aparece la sección "Importar de Splunk"
         para pegar queries SPL.</p>
     </div>
   </div>
@@ -732,9 +732,9 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<input type="file" id="file" hidden>
+<input type="file" id="file" multiple hidden>
 
 <script src="/static/vendor/chart.min.js?v=4"></script>
-<script src="/static/app.js?v=20"></script>
+<script src="/static/app.js?v=21"></script>
 </body>
 </html>
