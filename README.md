@@ -1,13 +1,16 @@
 # Unified Log Viewer
 
-A **100% local** web tool (Python, stdlib only, zero dependencies) to view
+A **100% local** web tool (Python, stdlib only) to view
 and filter log files in your browser. Your logs **never** leave your
 machine: all filtering happens server-side on your own computer, and the
 LLM analysis runs against a model on `127.0.0.1`. Built for SOC analysts
 and security students who want fast triage without shipping sensitive logs
 anywhere.
 
-**Version 2.0** — local-first, offline-capable, nothing goes to the cloud.
+![Main view](docs/img/principal-oscuro.png)
+
+**Version 2.1** — local-first, offline-capable, nothing goes to the cloud.
+[Changelog](CHANGELOG.md)
 
 ## Why local
 
@@ -55,7 +58,11 @@ adapt it to your own setup. Out of the box it is a local tool.
 
 ## Requirements
 
-- Python 3.8+ (no pip packages — stdlib only).
+- Python 3.8+. The local viewer runs on the standard library alone:
+  no pip packages are needed to use it on your own machine.
+- Optional: `requirements.txt` lists `cryptography`, used only to validate
+  the Cloudflare Access JWT when the tool is deployed behind Cloudflare
+  Access. Not needed for local use.
 - Optional, for LLM analysis: a local OpenAI-compatible model server on
   `127.0.0.1` (LM Studio, Ollama, or llama.cpp).
 - Optional, for Splunk: a local Splunk instance with REST API access.
@@ -93,7 +100,7 @@ http://127.0.0.1:8765/
    (Upload). The browser uploads them to the server, which detects format
    and encoding and parses each file in the background (progress bar per
    file).
-3. Each loaded file appears in the **Sessions** panel. Click to switch, `x`
+3. Each loaded file appears in the **Archivos** (Files) panel. Click to switch, `x`
    to remove. The active file drives the dashboard.
 4. **Filters** are combinable and applied server-side: level chips, HTTP
    code chips, IP, path, free text, date/time. Commas mean OR, `!` means
@@ -104,6 +111,17 @@ http://127.0.0.1:8765/
    to have the local LLM summarize all error templates.
 8. **Presentation mode**: the "Presentacion" button (or `p`) hides the
    sidebar/header/filters and shows the table full-screen. `Esc` closes it.
+
+The 2.1 layout puts the log first. The KPI cards are clickable: clicking
+5xx/4xx or ERR/WRN applies that filter in one click. The search box and the
+level/code chips sit on a single line, and «Más filtros» expands IP, path,
+date range and template. The table sits right below the filters; «Errores
+agrupados» and «Gráficos» are collapsed at the end. A single click on a row
+opens its detail.
+
+![Row detail](docs/img/detalle-claro.png)
+
+<img src="docs/img/movil.png" width="280" alt="Mobile view">
 
 ## Uso con OperVanta (piloop / buzón / SOC)
 
@@ -121,7 +139,7 @@ formato.
 | `soc\dataset.jsonl`, `soc\triage-dataset.jsonl` | `piloop-proyectos\buzon\soc\` | `json` (registro envuelto en `datos`/`alerta`/`data`) |
 
 Se pueden arrastrar varios ficheros a la vez o usar "Cargar archivo". Cada
-fichero queda como una sesión en el panel **Sessions**; el dashboard y los
+fichero queda como una sesión en el panel **Archivos**; el dashboard y los
 filtros actúan sobre la sesión activa.
 
 ### Cómo se detecta cada formato
@@ -187,7 +205,7 @@ exclusión.
   URL, when making the request, and against redirects).
 - **Setup:**
   1. Start your model (e.g. `llama-server` on a port like 8096).
-  2. Open the LLM settings in the UI (gear icon in the header).
+  2. Open the LLM settings in the UI (settings icon in the header).
   3. Set the base URL (`http://127.0.0.1:8096/v1`), the model name, a
      generous timeout (reasoning models are slow), and the response language
      (Auto / Spanish / English). Save.
@@ -284,7 +302,10 @@ static/index.html    UI
 static/app.js        Frontend logic
 static/styles.css    Styles
 static/vendor/       Vendored Chart.js
-test_parsers.py      331 unit tests (parsers OperVanta incluidos)
+test_parsers.py      557 unit tests (parsers OperVanta incluidos)
+test_ui.py           7 UI contract tests (static checks)
+CHANGELOG.md         Release history
+docs/img/            Screenshots referenced above
 LICENSE
 ```
 
@@ -292,9 +313,11 @@ LICENSE
 
 ```bash
 python -m unittest test_parsers -q
+python -m unittest test_ui -q
 ```
 
-**331 tests, todo verde** (verificado el 2026-10-30 con Python 3.12).
+**564 tests, todo verde** (557 de test_parsers + 7 de test_ui; verificado
+el 2026-12-22 con Python 3.12).
 Cubren: parsers Apache/W3C/syslog/generic/JSON, detección de formato,
 formatos OperVanta (`piloop` y `triage`), normalización de severidad y de
 timestamps, templates/clustering, runbooks, correlación alertas x triage,

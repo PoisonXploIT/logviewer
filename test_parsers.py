@@ -3416,6 +3416,7 @@ class TestSplunkQuery(unittest.TestCase):
                 os.environ["LOGVIEWER_SPLUNK_VERIFY"] = old
 
     def test_ssl_cafile_pinned(self):
+        old_verify = os.environ.pop("LOGVIEWER_SPLUNK_VERIFY", None)
         # Con una CA propia se sigue verificando (sin desactivar nada).
         d = tempfile.mkdtemp()
         ca = os.path.join(d, "ca.pem")
@@ -3443,6 +3444,10 @@ class TestSplunkQuery(unittest.TestCase):
                 os.environ.pop("LOGVIEWER_SPLUNK_CAFILE", None)
             else:
                 os.environ["LOGVIEWER_SPLUNK_CAFILE"] = old
+            if old_verify is None:
+                os.environ.pop("LOGVIEWER_SPLUNK_VERIFY", None)
+            else:
+                os.environ["LOGVIEWER_SPLUNK_VERIFY"] = old_verify
             shutil.rmtree(d)
 
     def test_readme_documenta_verify_y_user(self):
