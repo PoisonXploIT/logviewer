@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visor de Logs Unificado</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/styles.css?v=15">
+<link rel="stylesheet" href="/static/styles.css?v=16">
 </head>
 <body>
 
@@ -40,12 +40,9 @@
     <path d="M13.5 9.5A6 6 0 0 1 6.5 2.5 6 6 0 1 0 13.5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
   </symbol>
   <symbol id="i-gear" viewBox="0 0 16 16">
-    <rect x="3" y="6" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/>
-    <path d="M5 6V4.5a3 3 0 0 1 6 0V6" fill="none" stroke="currentColor" stroke-width="1.3"/>
-    <circle cx="5.5" cy="9" r="0.9" fill="currentColor"/>
-    <circle cx="10.5" cy="9" r="0.9" fill="currentColor"/>
-    <path d="M8 11.2v1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-    <path d="M5.5 3.2V2M10.5 3.2V2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="10" cy="4.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <circle cx="6" cy="11.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
   </symbol>
   <symbol id="i-inbox" viewBox="0 0 16 16">
     <path d="M2 9.5 4 4h8l2 5.5v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
@@ -62,6 +59,12 @@
     <circle cx="3.5" cy="3.5" r="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>
     <circle cx="12.5" cy="12.5" r="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>
     <path d="M4.5 4.5C7 7 9 9 11.5 11.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-chart" viewBox="0 0 16 16">
+    <path d="M2.5 13.5h11M4.5 11V8M8 11V3.5M11.5 11V6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16">
+    <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
   <symbol id="i-badge" viewBox="0 0 16 16">
     <path d="M8 1.5 10 2.6l2.4.3 1.1 2 0 2.2-1.6 1.7-1.6 1.7 0 2.2-2.3 1.1-2.3-1.1 0-2.2L4.1 8.8 2.5 7.1 2.5 4.9l1.1-2 2.4-.3L8 1.5Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
@@ -299,10 +302,11 @@
       <!-- Fase 9C: histograma temporal sobre la tabla -->
       <div class="hist-wrap" id="histwrap">
         <div class="hist-head">
-          <span class="fgroup-label">Histograma (filas filtradas)</span>
+          <span class="fgroup-label">Actividad</span>
           <span class="seg-gran" role="group" aria-label="Granularidad">
-            <button id="gran-min" class="btn tiny on">min</button>
-            <button id="gran-hour" class="btn tiny">hora</button>
+            <span id="hist-range" class="muted"></span>
+            <button id="gran-min" class="btn tiny on">Minutos</button>
+            <button id="gran-hour" class="btn tiny">Horas</button>
           </span>
         </div>
         <canvas id="hiscanvas" height="48"></canvas>
@@ -333,7 +337,7 @@
               Exportar
             </button>
             <button id="btn-present" class="btn" title="Modo presentacion (P)">
-              <svg class="icon"><use href="#i-badge"></use></svg>
+              <svg class="icon"><use href="#i-expand"></use></svg>
               Presentación
             </button>
           </span>
@@ -393,7 +397,7 @@
       </div>
       <div class="filters-panel" id="segwrap">
         <button class="filters-toggle" id="seg-toggle" aria-expanded="false" aria-controls="seg">
-          <svg class="icon"><use href="#i-badge"></use></svg>
+          <svg class="icon"><use href="#i-chart"></use></svg>
           <span>Gráficos</span>
           <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
         </button>
@@ -744,6 +748,6 @@
 <input type="file" id="file" multiple hidden>
 
 <script src="/static/vendor/chart.min.js?v=4"></script>
-<script src="/static/app.js?v=22"></script>
+<script src="/static/app.js?v=23"></script>
 </body>
 </html>

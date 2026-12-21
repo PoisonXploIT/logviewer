@@ -181,7 +181,7 @@ const ui = {
       .replace(/'/g, "&#39;").replace(/"/g, "&quot;");
   },
   fmtNum(n) {
-    return (n == null ? 0 : n).toLocaleString("es");
+    return (n == null ? 0 : n).toLocaleString("es", { useGrouping: "always" });
   },
   fmtBytes(n) {
     if (n == null) return "";
@@ -502,14 +502,27 @@ const charts = {
     this.registry.forEach((c) => c.destroy());
     this.registry = [];
   },
+  tooltip() {
+    return {
+      backgroundColor: this.cssVar("--ink"), titleColor: this.cssVar("--bg"),
+      bodyColor: this.cssVar("--bg"), displayColors: false, padding: 8, cornerRadius: 6,
+      callbacks: { label: (c) => ui.fmtNum(c.raw) + " líneas" },
+    };
+  },
   bar(canvasId, data, onPick) {
     const el = document.getElementById(canvasId);
     if (!el) return;
+    const top = data.slice(0, 10); // las 10 primeras: mas no se leen
     const c = new Chart(el, {
       type: "bar",
       data: {
-        labels: data.map((x) => x[0]),
-        datasets: [{ data: data.map((x) => x[1]) }],
+        labels: top.map((x) => x[0]),
+        datasets: [{
+          data: top.map((x) => x[1]),
+          backgroundColor: this.cssVar("--acc"),
+          borderRadius: 3,
+          maxBarThickness: 14,
+        }],
       },
       options: {
         indexAxis: "y",
@@ -517,17 +530,20 @@ const charts = {
         maintainAspectRatio: false,
         onClick: (evt, elements) => {
           if (!elements.length) return;
-          onPick(data[elements[0].index][0]);
+          onPick(top[elements[0].index][0]);
         },
-        plugins: { legend: { display: false } },
+        plugins: { legend: { display: false }, tooltip: this.tooltip() },
         scales: {
           x: {
-            ticks: { color: this.cssVar("--mut"), font: { size: 11 } },
+            ticks: { color: this.cssVar("--mut"), font: { size: 11 }, maxTicksLimit: 5,
+                     callback: (v) => ui.fmtNum(v) },
             grid: { color: this.cssVar("--line-2") },
+            border: { display: false },
           },
           y: {
-            ticks: { color: this.cssVar("--ink"), font: { size: 11 } },
+            ticks: { color: this.cssVar("--ink"), font: { size: 11 }, autoSkip: false },
             grid: { display: false },
+            border: { display: false },
           },
         },
       },
@@ -544,16 +560,20 @@ const charts = {
         datasets: [{
           data: data.map((x) => x[1]),
           backgroundColor: data.map((x) => colorFn(x[0])),
+          borderColor: this.cssVar("--panel"),
+          borderWidth: 2,
         }],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: "62%",
+        cutout: "68%",
         plugins: {
+          tooltip: this.tooltip(),
           legend: {
             position: "right",
-            labels: { color: this.cssVar("--mut"), boxWidth: 10, font: { size: 11 } },
+            labels: { color: this.cssVar("--ink"), usePointStyle: true, pointStyle: "circle",
+                      boxWidth: 8, boxHeight: 8, font: { size: 11 } },
           },
         },
       },
@@ -807,6 +827,19 @@ function theadCols() {
 }
 
 const MONO_COLS = ["ts", "ip", "path", "host", "app", "pid"];
+const NUM_COLS = ["bytes", "duration", "conf"];
+// Nombre visible de cada columna; las que no estan aqui salen con su nombre original
+const COL_LABELS = {
+  ts: "Fecha", level: "Nivel", msg: "Mensaje", ip: "IP", method: "Método", path: "Path",
+  code: "Código", bytes: "Bytes", host: "Host", app: "Aplicación", pid: "PID",
+  comp: "Componente", duration: "Duración", status: "Estado", fuente: "Fuente",
+  firma: "Firma", sev: "Severidad", tarea: "Tarea", verdict: "Veredicto",
+  conf: "Confianza", accion: "Acción", src: "Origen", dst: "Destino",
+};
+
+function colClass(c) {
+  return NUM_COLS.includes(c) ? "num" : (MONO_COLS.includes(c) ? "lbl" : "");
+}
 
 /* ---------- P3.1: empty state y selector de columnas ---------- */
 function showEmptyState(total, activeFilters) {
@@ -947,8 +980,7 @@ function rowHtml(r, i, cols) {
     if (c === "msg")
       return '<td class="msg"><span class="celltext">' + hlText(r.msg) +
         "</span>" + copyBtn(i, "msg") + "</td>";
-    const cls = MONO_COLS.includes(c) ? "lbl" : "";
-    return '<td class="' + cls + '">' + hlText(r[c] || "") + copyBtn(i, c) +
+    return '<td class="' + colClass(c) + '">' + hlText(r[c] || "") + copyBtn(i, c) +
       "</td>";
   }).join("") + "</tr>";
 }
@@ -993,15 +1025,15 @@ async function renderRows(opts) {
     renderColSelector();
     document.getElementById("thead").innerHTML =
       "<tr>" + cols.map((c) =>
-        '<th class="' + (MONO_COLS.includes(c) ? "lbl" : "") + '">' +
-        c.toUpperCase() + "</th>").join("") + "</tr>";
+        '<th class="' + colClass(c) + '" title="' + ui.esc(c) + '">' +
+        ui.esc(COL_LABELS[c] || c) + "</th>").join("") + "</tr>";
     document.getElementById("tbody").innerHTML =
       res.rows.map((r, i) => rowHtml(r, i, cols)).join("");
     const pages = Math.max(1, Math.ceil(res.total / res.size));
     document.getElementById("count").textContent =
       ui.fmtNum(res.total) + " filas";
     document.getElementById("pageinfo").textContent =
-      ui.fmtNum(res.total) + " filas - página " + res.page + " de " + ui.fmtNum(pages);
+      "Página " + ui.fmtNum(res.page) + " de " + ui.fmtNum(pages);
     document.getElementById("prev").disabled = res.page <= 1;
     document.getElementById("next").disabled = res.page >= pages;
     // P3.1: empty state explicativo en lugar de una tabla vacia
@@ -1093,6 +1125,8 @@ function drawHistogram() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const buckets = app.hist || [];
+  document.getElementById("hist-range").textContent = buckets.length
+    ? histLabel(buckets[0].t) + " – " + histLabel(buckets[buckets.length - 1].t) : "";
   if (!buckets.length) {
     ctx.fillStyle = getComputedStyle(document.body)
       .getPropertyValue("--mut") || "#888";
@@ -1110,6 +1144,22 @@ function drawHistogram() {
     ctx.fillRect(i * bw + 1, H - h, Math.max(1, bw - 2), h);
   });
   ctx.globalAlpha = 1;
+}
+
+// "2026-12-21T17:36" -> "21/12 17:36" (con la hora suelta anade ":00")
+function histLabel(t) {
+  const m = /^\d{4}-(\d{2})-(\d{2})T(\d{2})(?::(\d{2}))?/.exec(t || "");
+  return m ? m[2] + "/" + m[1] + " " + m[3] + ":" + (m[4] || "00") : String(t || "");
+}
+
+// Al pasar el raton: fecha del tramo y numero de lineas
+function histHover(e) {
+  const n = (app.hist || []).length;
+  if (!n) return;
+  const cv = e.currentTarget;
+  const rect = cv.getBoundingClientRect();
+  const i = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - rect.left) / (rect.width / n))));
+  cv.title = histLabel(app.hist[i].t) + " · " + ui.fmtNum(app.hist[i].count) + " líneas. Clic para filtrar";
 }
 
 function setGran(g) {
@@ -2211,7 +2261,7 @@ function wire() {
 
   document.getElementById("btn-theme").addEventListener("click", () => {
     theme.toggle();
-    if (app.fmt) renderSeg();
+    if (app.fmt) { renderSeg(); drawHistogram(); }
   });
 
   const openPicker = () => fileInput.click();
@@ -2347,6 +2397,7 @@ function wire() {
     "click", () => setGran("h"));
   document.getElementById("hiscanvas").addEventListener("click",
     (e) => histClick(e));
+  document.getElementById("hiscanvas").addEventListener("mousemove", histHover);
 
   // P3.2: en movil la sidebar es un drawer lateral
   const sideBtn = document.getElementById("btn-sidebar");
