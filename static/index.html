@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visor de Logs Unificado</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/styles.css?v=14">
+<link rel="stylesheet" href="/static/styles.css?v=15">
 </head>
 <body>
 
@@ -259,60 +259,40 @@
       <div class="kpi-row" id="kpis"></div>
 
       <div class="filters-panel" id="filters-panel">
-        <button class="filters-toggle" id="filters-toggle" aria-expanded="true" aria-controls="filters-body">
-          <svg class="icon"><use href="#i-filter"></use></svg>
-          <span>Filtros</span>
-          <span id="filters-count" class="filters-count hidden"></span>
-          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
-        </button>
-        <div class="filters-body" id="filters-body">
-          <div class="fgroup" id="fgroup-level">
-            <span class="fgroup-label">Nivel</span>
+        <div class="filters-bar">
+          <label class="search-box">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+            <input id="fq" type="search" placeholder="Buscar en el log  ( / )" autocomplete="off"
+                   aria-label="Texto libre" title="Coma = varios valores; ! delante = excluir">
+          </label>
+          <div class="fgroup" id="fgroup-level" role="group" aria-label="Nivel">
             <span id="lvchips" class="chips"></span>
           </div>
-          <div class="fgroup" id="fgroup-code">
-            <span class="fgroup-label">Código HTTP</span>
+          <div class="fgroup" id="fgroup-code" role="group" aria-label="Código HTTP">
             <span id="codechips" class="chips"></span>
           </div>
-          <div class="fgroup">
-            <span class="fgroup-label">IP / Path</span>
-            <input id="fip" placeholder="IP (subcadena)" autocomplete="off">
-            <input id="fpath" placeholder="Path (subcadena)" autocomplete="off">
-          </div>
-          <div class="fgroup">
-            <span class="fgroup-label">Fechas</span>
-            <!-- U4 (2026-10-30): calendario nativo (type=date) en lugar de
-                escribir la fecha a mano. U4b: datetime-local anade el selector
-                de HORA (ademas del calendario) para no escribir la hora tampoco. -->
-            <input id="fdfrom" type="datetime-local" step="60" aria-label="Desde (fecha y hora)"
-                   title="Desde (fecha y hora, inclusive)">
-            <input id="fdto" type="datetime-local" step="60" aria-label="Hasta (fecha y hora)"
-                   title="Hasta (fecha y hora, inclusive)">
-            <input id="fq" placeholder="Texto libre" autocomplete="off">
-            <input id="ftpl" placeholder="Plantilla (exacta, desde Errores agrupados)" autocomplete="off">
-          </div>
-          <button id="filters-reset" class="btn ghost">Limpiar filtros</button>
+          <span class="bar-end">
+            <button class="btn" id="filters-toggle" aria-expanded="false" aria-controls="filters-body">
+              <svg class="icon"><use href="#i-filter"></use></svg>
+              Más filtros
+              <span id="filters-count" class="filters-count hidden"></span>
+            </button>
+            <button id="filters-reset" class="btn ghost">Limpiar</button>
+          </span>
         </div>
-      </div>
-
-      <div class="seg-grid" id="seg"></div>
-
-      <!-- Fase 9B: Errores agrupados por plantilla -->
-      <div class="filters-panel" id="tplwrap">
-        <button class="filters-toggle" id="tpl-toggle" aria-expanded="false" aria-controls="tpl-body">
-          <svg class="icon"><use href="#i-layers"></use></svg>
-          <span>Errores agrupados</span>
-          <span id="tpl-count" class="filters-count hidden"></span>
-          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
-        </button>
-        <div id="tpl-body" class="hidden">
-          <table>
-            <thead><tr>
-              <th>Veces</th><th>Plantilla</th><th>Primera vez</th>
-              <th>Última vez</th><th>Ejemplo</th>
-            </tr></thead>
-            <tbody id="tpl-tbody"></tbody>
-          </table>
+        <div class="filters-body" id="filters-body">
+          <label class="ffield"><span class="fgroup-label">IP</span>
+            <input id="fip" placeholder="Contiene..." autocomplete="off"></label>
+          <label class="ffield"><span class="fgroup-label">Path</span>
+            <input id="fpath" placeholder="Contiene..." autocomplete="off"></label>
+          <label class="ffield"><span class="fgroup-label">Desde</span>
+            <input id="fdfrom" type="datetime-local" step="60" aria-label="Desde (fecha y hora)"
+                   title="Desde (fecha y hora, inclusive)"></label>
+          <label class="ffield"><span class="fgroup-label">Hasta</span>
+            <input id="fdto" type="datetime-local" step="60" aria-label="Hasta (fecha y hora)"
+                   title="Hasta (fecha y hora, inclusive)"></label>
+          <label class="ffield ffield-wide"><span class="fgroup-label">Plantilla exacta</span>
+            <input id="ftpl" placeholder="Se rellena desde Errores agrupados" autocomplete="off"></label>
         </div>
       </div>
 
@@ -325,7 +305,7 @@
             <button id="gran-hour" class="btn tiny">hora</button>
           </span>
         </div>
-        <canvas id="hiscanvas" height="90"></canvas>
+        <canvas id="hiscanvas" height="48"></canvas>
       </div>
 
       <div class="table-panel">
@@ -390,6 +370,35 @@
           <span id="pageinfo" class="muted"></span>
           <button id="next" class="btn">Siguiente</button>
         </div>
+      </div>
+
+      <!-- UI 2.1: analisis secundario, plegado bajo la tabla -->
+      <div class="dash-extra">
+      <div class="filters-panel" id="tplwrap">
+        <button class="filters-toggle" id="tpl-toggle" aria-expanded="false" aria-controls="tpl-body">
+          <svg class="icon"><use href="#i-layers"></use></svg>
+          <span>Errores agrupados</span>
+          <span id="tpl-count" class="filters-count hidden"></span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
+        </button>
+        <div id="tpl-body" class="hidden">
+          <table>
+            <thead><tr>
+              <th>Veces</th><th>Plantilla</th><th>Primera vez</th>
+              <th>Última vez</th><th>Ejemplo</th>
+            </tr></thead>
+            <tbody id="tpl-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="filters-panel" id="segwrap">
+        <button class="filters-toggle" id="seg-toggle" aria-expanded="false" aria-controls="seg">
+          <svg class="icon"><use href="#i-badge"></use></svg>
+          <span>Gráficos</span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
+        </button>
+        <div class="seg-grid hidden" id="seg"></div>
+      </div>
       </div>
     </section>
   </main>
@@ -688,7 +697,7 @@
       <p>Igual que "Analizar", es una función <strong>SOLO local</strong>.
         El botón (icono de alerta en la barra lateral) manda las plantillas
         únicas de error del dataset activo (no las miles de líneas sueltas)
-        al LLM local y devuelve una conclusion con las plantillas más
+        al LLM local y devuelve una conclusión con las plantillas más
         frecuentes y su línea de ejemplo. Sirve para ver el bosque en vez
         de 204 errores sueltos. La primera vez tarda (el modelo razona);
         las siguientes salen de cache. Requiere LLM configurado.</p>
@@ -735,6 +744,6 @@
 <input type="file" id="file" multiple hidden>
 
 <script src="/static/vendor/chart.min.js?v=4"></script>
-<script src="/static/app.js?v=21"></script>
+<script src="/static/app.js?v=22"></script>
 </body>
 </html>

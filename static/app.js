@@ -474,6 +474,7 @@ function applyView(name) {
     api.activate(q.name).then(() => {
       app.active = q.name;
       renderSessions();
+      app.urlFilters = true; // conserva los filtros de la vista al cambiar de archivo
       loadDashboard(app.active);
     }).catch(() => {});
   } else {
@@ -578,36 +579,48 @@ function levelColor(lv) {
 }
 
 /* ---------- KPIs ---------- */
-function sparkHtml(vals) {
-  if (!vals || !vals.length) return '<div class="spark" aria-hidden="true"></div>';
-  const max = Math.max(...vals);
-  return '<div class="spark" aria-hidden="true">' +
-    vals.map((v) =>
-      '<span style="height:' + Math.max(4, Math.round(v / max * 22)) + 'px"></span>'
-    ).join("") + "</div>";
+function sumTop(list, test) {
+  return (list || []).reduce((n, x) => n + (test(String(x[0])) ? x[1] : 0), 0);
+}
+
+// Valores presentes en el dataset que cumplen la condicion, separados por coma:
+// el filtro del servidor admite varios valores (coma = O).
+function topValues(list, test) {
+  return (list || []).map((x) => String(x[0])).filter(test).join(",");
 }
 
 function renderKpis(s) {
-  const cards = [
-    { icon: "i-lines", label: "Líneas totales", value: s.total,
-      spark: app.top.ips || app.top.levels || [] },
-  ];
-  if (s.ips != null)
-    cards.push({ icon: "i-globe", label: "IPs únicas", value: s.ips, spark: app.top.ips || [] });
-  if (s.paths != null)
-    cards.push({ icon: "i-path", label: "Paths únicos", value: s.paths, spark: app.top.paths || [] });
-  if (s.codes != null)
-    cards.push({ icon: "i-badge", label: "Códigos HTTP", value: s.codes, spark: app.top.codes || [] });
-  if (s.levels != null)
-    cards.push({ icon: "i-layers", label: "Niveles", value: s.levels, spark: app.top.levels || [] });
-  document.getElementById("kpis").innerHTML = cards.map((k) =>
-    '<div class="kpi-card">' +
-    '<div class="kpi-top"><svg class="icon"><use href="#' + k.icon + '"></use></svg>' +
-    "<span>" + k.label + "</span></div>" +
-    '<div class="kpi-value">' + ui.fmtNum(k.value) + "</div>" +
-    sparkHtml(k.spark) +
-    "</div>"
-  ).join("");
+  const isErr = (l) => l === "ERR" || l === "CRIT";
+  const isWrn = (l) => l === "WRN";
+  const is5 = (c) => c[0] === "5";
+  const is4 = (c) => c[0] === "4";
+  const cards = [{ label: "Líneas", value: s.total }];
+  const add = (label, field, list, test, tone) => cards.push({
+    label, field, tone, value: sumTop(list, test), val: topValues(list, test), pct: true });
+  if (app.top.codes) {
+    add("Errores 5xx", "code", app.top.codes, is5, "bad");
+    add("Errores 4xx", "code", app.top.codes, is4, "warn");
+  } else {
+    add("Errores", "level", app.top.levels, isErr, "bad");
+    add("Avisos", "level", app.top.levels, isWrn, "warn");
+  }
+  if (s.ips) cards.push({ label: "IPs únicas", value: s.ips });
+  if (s.paths) cards.push({ label: "Paths únicos", value: s.paths });
+  const el = document.getElementById("kpis");
+  el.innerHTML = cards.map((k) => {
+    const pct = k.pct && s.total
+      ? '<span class="kpi-pct">' + (k.value / s.total * 100).toFixed(1).replace(".", ",") + " %</span>" : "";
+    const body = '<span class="kpi-label">' + k.label + '</span><span class="kpi-value">' +
+      ui.fmtNum(k.value) + "</span>" + pct;
+    return k.val
+      ? '<button class="kpi-card" data-tone="' + k.tone + '" data-field="' + k.field +
+        '" data-val="' + ui.esc(k.val) + '" title="Filtrar la tabla">' + body + "</button>"
+      : '<div class="kpi-card">' + body + "</div>";
+  }).join("");
+  el.querySelectorAll("button.kpi-card").forEach((b) => b.addEventListener("click", () => {
+    const same = filters.state[b.dataset.field] === b.dataset.val;
+    applyTopFilter(b.dataset.field, same ? "" : b.dataset.val);
+  }));
 }
 
 /* ---------- segmentacion ---------- */
@@ -644,6 +657,7 @@ function segPanel(title, canvasId) {
 function renderSeg() {
   charts.destroy();
   const seg = document.getElementById("seg");
+  if (seg.classList.contains("hidden")) return; // plegado: se pinta al abrir
   const panels = [];
   const pick = (field) => (val) => applyTopFilter(field, val);
 
@@ -1071,7 +1085,7 @@ function drawHistogram() {
   const ps = getComputedStyle(cv.parentElement);
   const W = Math.max(120, cv.parentElement.clientWidth
     - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight));
-  const H = 90;
+  const H = 48;
   const dpr = window.devicePixelRatio || 1;
   cv.width = W * dpr; cv.height = H * dpr;
   cv.style.width = W + "px"; cv.style.height = H + "px";
@@ -1938,8 +1952,10 @@ async function loadDashboard(name) {
     // P3.1: si la URL trajo filtros/pagina, se conservan al cargar el dashboard
     if (!app.urlFilters) {
       app.page = 1;
+      app.cols = []; // cada formato recupera sus propias columnas
       filters.reset();
     }
+    app.urlFilters = false; // la URL solo manda en la primera carga
     showDash();
     await fetchTops(name);
     renderKpis(s);
@@ -2295,13 +2311,11 @@ function wire() {
   // Panel de filtros plegable (persistido)
   const panel = document.getElementById("filters-panel");
   const toggle = document.getElementById("filters-toggle");
-  let collapsed = false;
-  try { collapsed = localStorage.getItem("lv-filters-collapsed") === "1"; }
+  let collapsed = true;
+  try { collapsed = localStorage.getItem("lv-filters-collapsed") !== "0"; }
   catch (e) { /* storage bloqueado */ }
-  if (collapsed) {
-    panel.classList.add("collapsed");
-    toggle.setAttribute("aria-expanded", "false");
-  }
+  panel.classList.toggle("collapsed", collapsed);
+  toggle.setAttribute("aria-expanded", String(!collapsed));
   toggle.addEventListener("click", () => {
     const isCollapsed = panel.classList.toggle("collapsed");
     toggle.setAttribute("aria-expanded", String(!isCollapsed));
@@ -2316,6 +2330,14 @@ function wire() {
     document.getElementById("tpl-toggle").setAttribute(
       "aria-expanded", String(!hidden));
     if (!hidden) paintTemplates();
+  });
+
+  // UI 2.1: graficos plegados bajo la tabla
+  document.getElementById("seg-toggle").addEventListener("click", () => {
+    const hidden = document.getElementById("seg").classList.toggle("hidden");
+    document.getElementById("seg-toggle").setAttribute(
+      "aria-expanded", String(!hidden));
+    if (!hidden) renderSeg();
   });
 
   // Fase 9C: granularidad del histograma
@@ -2353,9 +2375,10 @@ function wire() {
   });
 
   // Drawer
-  document.getElementById("tbody").addEventListener("dblclick", (e) => {
+  document.getElementById("tbody").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-idx]");
-    if (!tr) return;
+    // copiar una celda o seleccionar texto no abre el detalle
+    if (!tr || e.target.closest(".copy-cell") || String(getSelection())) return;
     const row = app.pageRows[parseInt(tr.dataset.idx, 10)];
     if (row) drawer.open(row);
   });
@@ -2478,7 +2501,7 @@ function wire() {
 }
 
 /* ---------- P3.2: navegacion con teclado y drawer de sidebar ---------- */
-const FILTER_FIELDS = ["fip", "fpath", "fdfrom", "fdto", "fq", "ftpl"];
+const FILTER_FIELDS = ["fq", "fip", "fpath", "fdfrom", "fdto", "ftpl"];
 
 function stepPage(delta) {
   if (!app.active) return;
