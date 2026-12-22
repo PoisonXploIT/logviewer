@@ -1,5 +1,7 @@
 # Unified Log Viewer
 
+[![tests](https://github.com/PoisonXploIT/logviewer/actions/workflows/tests.yml/badge.svg)](https://github.com/PoisonXploIT/logviewer/actions/workflows/tests.yml)
+
 A **100% local** web tool (Python, stdlib only) to view
 and filter log files in your browser. Your logs **never** leave your
 machine: all filtering happens server-side on your own computer, and the
@@ -65,8 +67,11 @@ adapt it to your own setup. Out of the box it is a local tool.
 
 ## Requirements
 
-- Python 3.8+. The local viewer runs on the standard library alone:
-  no pip packages are needed to use it on your own machine.
+- Python 3.11+. The local viewer runs on the standard library alone:
+  no pip packages are needed to use it on your own machine. Older versions
+  are not supported: the parser reads ISO timestamps with
+  `datetime.fromisoformat`, which only accepts full ISO dates from 3.11
+  (on 3.10 three tests fail).
 - Optional: `requirements.txt` lists `cryptography`, used only to validate
   the Cloudflare Access JWT when the tool is deployed behind Cloudflare
   Access. Not needed for local use.
@@ -77,7 +82,8 @@ adapt it to your own setup. Out of the box it is a local tool.
 ## Getting started
 
 ```bash
-cd logviewer-phase1
+git clone https://github.com/PoisonXploIT/logviewer.git
+cd logviewer
 python server.py
 ```
 
@@ -99,6 +105,34 @@ http://127.0.0.1:8765/
   (`.jsonl` = JSON Lines, one JSON object per line with `ts`/`level`/`msg`; auto-detected as format `json`)
 - Large datasets (over a threshold) automatically use a SQLite backend, so
   logs with millions of lines don't exhaust memory.
+
+## Configuration
+
+Local settings, all optional (the tool works without any of them):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `LOGVIEWER_TAIL_LINES` | `5000` | Lines drained per live-tail poll. |
+| `LOGVIEWER_SQLITE_THRESHOLD` | `200000` | Lines above which a dataset uses the SQLite backend instead of memory. |
+| `LOGVIEWER_LLM_URL` | empty | Base URL of the local OpenAI-compatible model server. |
+| `LOGVIEWER_LLM_MODEL` | `local` | Model name sent to the LLM. |
+| `LOGVIEWER_LLM_TIMEOUT` | `10` | Timeout (seconds) for LLM requests. |
+| `LOGVIEWER_SPLUNK_VERIFY` | on (`1`) | Verify the Splunk TLS certificate; `0` only for a local self-signed Splunk. |
+| `LOGVIEWER_SPLUNK_CAFILE` | empty | CA bundle used to verify the Splunk certificate. |
+| `LOGVIEWER_SESSION_SECRET` | generated, persisted in `%TEMP%\logviewer\` | HMAC secret for session cookies; overrides the persisted one. |
+| `LOGVIEWER_MAX_THREADS` | `32` | Max worker threads of the server. |
+| `LOGVIEWER_MAX_CONNECTIONS` | same as `LOGVIEWER_MAX_THREADS` | Max concurrent connections. |
+| `LOGVIEWER_TAIL_DIRS` | empty (mode disabled) | Allowlist of directories for the "follow file" mode (`/api/open-file`); loopback only. |
+| `LOGVIEWER_REPO_URL` | empty | Repository URL advertised by `/api/config`. |
+| `SPLUNK_URL` | `https://localhost:8089` | Base URL of your local Splunk. |
+| `SPLUNK_USER` | empty | Splunk user (set together with `SPLUNK_PASS`). |
+| `SPLUNK_PASS` | empty | Splunk password; with it empty the Splunk section is hidden. |
+| `SPLUNK_TIMEOUT` | `120` | Timeout (seconds) for SPL queries. |
+| `PORT` | none (the server uses `8765`) | Port to bind; only meaningful in a deployment (the platform injects it). |
+
+The deployment-only variables (`LOGVIEWER_REQUIRE_CF`, `CF_ACCESS_TEAM`,
+`CF_ACCESS_AUD`, `CF_ACCESS_TIMEOUT`, `CF_ACCESS_CERTS_TTL`) are optional
+and not needed for local use.
 
 ## Using the tool
 
@@ -298,6 +332,13 @@ exclusión.
 | GET | `/api/audit` | Audit log |
 | GET | `/api/health` | Service status: version, backend (mem/sqlite), uptime |
 | GET | `/api/export?name=&format=csv\|json` | Streamed export |
+| GET | `/api/csrf` | CSRF token required by every mutating request |
+| GET | `/api/views` | List saved filter views |
+| POST | `/api/views` | Save a filter view by name |
+| POST | `/api/views/delete` | Delete a saved view |
+| POST | `/api/open-file` | Follow a server-side file by path (loopback only, allowlist via `LOGVIEWER_TAIL_DIRS`) |
+| GET | `/api/correlate` | Correlate SOC alerts with triage lines by signature |
+| GET | `/api/soc/dashboard` | SOC dashboard aggregates (severity, source, task) |
 
 ## Project structure
 

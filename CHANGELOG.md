@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fewer boxes and shadows, no uppercase headings, and error rows are tinted
   with the error color in both themes.
 - The exact-template filter can be filled with one click from Patrones.
+- Python 3.11 or newer is now stated as the minimum; older versions could
+  not read some ISO dates.
 
 ### Fixed
 - The activity histogram no longer shows meaningless segments when the log
