@@ -4,6 +4,37 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2] - 2026-12-22
+
+### Added
+- Graphite theme for light and dark, with higher contrast across the whole
+  interface; the logo and the favicon were redrawn to match.
+- Three tabs per file: Eventos (the table), Patrones (templates) and
+  Gráficos (charts), with arrow-key navigation and full ARIA markup.
+- Simplify mode: consecutive identical rows collapse into one row with a
+  "×N" badge that expands them, and columns that never change on the page
+  move to a single summary line. Nothing is deleted, it is toggled with the
+  "Simplificar" button, the choice is remembered, and exports always carry
+  every row.
+- The activity histogram stacks errors and warnings in their own colors.
+- Contrast tests for both themes (WCAG relative luminance) in the UI suite.
+
+### Changed
+- Error clustering became the Patrones tab and now groups every line of the
+  file, not just errors: lines that differ only in numbers, IPs or dates
+  share a template with its count and first/last occurrence.
+- The histogram now reflects the activity of the whole file; paging or
+  filtering no longer redraws it.
+- Fewer boxes and shadows, no uppercase headings, and error rows are tinted
+  with the error color in both themes.
+- The exact-template filter can be filled with one click from Patrones.
+
+### Fixed
+- The activity histogram no longer shows meaningless segments when the log
+  has no dates: it is hidden in that case.
+- The error and warning KPI cards no longer appear when the log has no
+  levels; only lines, unique IPs and unique paths are shown.
+
 ## [2.1] - 2026-12-22
 
 ### Added

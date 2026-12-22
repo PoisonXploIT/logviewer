@@ -9,7 +9,7 @@ anywhere.
 
 ![Main view](docs/img/principal-oscuro.png)
 
-**Version 2.1** — local-first, offline-capable, nothing goes to the cloud.
+**Version 2.2** — local-first, offline-capable, nothing goes to the cloud.
 [Changelog](CHANGELOG.md)
 
 ## Why local
@@ -38,14 +38,21 @@ adapt it to your own setup. Out of the box it is a local tool.
   `!` (`!10.0.0.5`).
 - **Full-text search**: FTS5 (SQLite) for instant search over millions of
   lines on large datasets.
-- **Error clustering**: identical errors are grouped into unique templates
-  with their count and a sample line, so you see the forest instead of
-  thousands of identical `ERR` lines.
+- **Patterns tab**: every line of the file (not just errors) is grouped
+  into templates: lines that differ only in numbers, IPs or dates share a
+  template, shown with its count and first/last occurrence. Clicking a
+  template filters the table by it.
 - **Line context**: click any row to open a drawer with the parsed fields,
   the raw line, and a "view context" button showing surrounding lines.
 - **Live tail**: follow lines appended to the active file in real time.
-- **Histogram**: temporal distribution of the filtered rows (per minute /
-  hour); click a bar to apply that time range.
+- **Activity histogram**: activity of the whole file (not the filtered
+  rows), per minute or hour, with errors and warnings stacked in their
+  colors; click a bar to filter that period. Hidden when the log has no
+  dates.
+- **Simplify mode**: consecutive identical rows collapse into a single row
+  with a ×N badge that expands them; columns that never change on the
+  page move to one summary line. Nothing is deleted: turn it off with the
+  «Simplificar» button, and exports always carry every row.
 - **Runbooks**: your own local "known error -> solution" database, with
   regex/glob pattern matching against each line.
 - **Local LLM analysis**: "Analyze this line" and "Quick diagnosis" send
@@ -112,12 +119,15 @@ http://127.0.0.1:8765/
 8. **Presentation mode**: the "Presentacion" button (or `p`) hides the
    sidebar/header/filters and shows the table full-screen. `Esc` closes it.
 
-The 2.1 layout puts the log first. The KPI cards are clickable: clicking
+The 2.2 layout keeps the log first. The KPI cards are clickable: clicking
 5xx/4xx or ERR/WRN applies that filter in one click. The search box and the
 level/code chips sit on a single line, and «Más filtros» expands IP, path,
-date range and template. The table sits right below the filters; «Errores
-agrupados» and «Gráficos» are collapsed at the end. A single click on a row
-opens its detail.
+date range and template. Below them, the «Actividad» histogram covers the
+whole file. The results area has three tabs: **Eventos** (the table),
+**Patrones** (lines grouped by template) and **Gráficos** (charts). A single
+click on a row opens its detail.
+
+![Simplify mode](docs/img/simplificar-oscuro.png)
 
 ![Row detail](docs/img/detalle-claro.png)
 
@@ -303,7 +313,7 @@ static/app.js        Frontend logic
 static/styles.css    Styles
 static/vendor/       Vendored Chart.js
 test_parsers.py      557 unit tests (parsers OperVanta incluidos)
-test_ui.py           8 UI contract tests (static checks)
+test_ui.py           11 UI contract tests (static checks)
 CHANGELOG.md         Release history
 docs/img/            Screenshots referenced above
 LICENSE
@@ -316,8 +326,9 @@ python -m unittest test_parsers -q
 python -m unittest test_ui -q
 ```
 
-**565 tests, todo verde** (557 de test_parsers + 8 de test_ui; verificado
+**568 tests, todo verde** (557 de test_parsers + 11 de test_ui; verificado
 el 2026-12-22 con Python 3.12).
+El test de Simplificar usa Node si está instalado; si no, se salta.
 Cubren: parsers Apache/W3C/syslog/generic/JSON, detección de formato,
 formatos OperVanta (`piloop` y `triage`), normalización de severidad y de
 timestamps, templates/clustering, runbooks, correlación alertas x triage,
