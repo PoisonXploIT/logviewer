@@ -59,6 +59,38 @@ class TestUiContract(unittest.TestCase):
         self.assertEqual(re.findall(r"<[^>]*\son\w+=", self.html), [])
         self.assertNotIn(" style=", self.html)
 
+    def test_contraste_de_los_temas(self):
+        def colores(sel):
+            m = re.search(re.escape(sel) + r"\s*\{(.*?)\}", self.css, re.S)
+            self.assertIsNotNone(m, "bloque %s no encontrado" % sel)
+            return dict(re.findall(r"(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{6})", m.group(1)))
+
+        def lum(h):
+            canales = []
+            for i in (1, 3, 5):
+                c = int(h[i:i + 2], 16) / 255
+                canales.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+            return 0.2126 * canales[0] + 0.7152 * canales[1] + 0.0722 * canales[2]
+
+        def contraste(a, b):
+            la, lb = lum(a), lum(b)
+            return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+        claro = colores(":root")
+        oscuro = dict(claro)
+        oscuro.update(colores('[data-theme="dark"]'))
+
+        pares = [("ink", "bg", 7), ("ink", "panel", 7), ("mut", "bg", 7), ("mut", "panel", 7),
+                 ("warn", "warn-soft", 4.5), ("bad", "bad-soft", 4.5), ("crit", "crit-soft", 4.5),
+                 ("btn-ink", "btn", 4.5), ("acc", "panel", 4.5)]
+        for tema, paleta in (("claro", claro), ("oscuro", oscuro)):
+            for fg, fondo, minimo in pares:
+                with self.subTest(tema=tema, par=fg + "/" + fondo):
+                    self.assertIn("--" + fg, paleta)
+                    self.assertIn("--" + fondo, paleta)
+                    self.assertGreaterEqual(
+                        contraste(paleta["--" + fg], paleta["--" + fondo]), minimo)
+
 
 if __name__ == "__main__":
     unittest.main()

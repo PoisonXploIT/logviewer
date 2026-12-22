@@ -52,9 +52,9 @@ const api = {
       "&min=" + (min || 1)
       + (level ? "&level=" + encodeURIComponent(level) : ""))
       .then((r) => r.json()),
-  histogram: (name, gran) =>
-    fetch("/api/histogram?name=" + encodeURIComponent(name) +
-      "&gran=" + (gran || "min"))
+  histogram: (name, gran, extra) =>
+    fetch("/api/histogram?" + new URLSearchParams(
+      Object.assign({ name, gran: gran || "min" }, extra || {})))
       .then((r) => r.json()),
   context: (params) =>
     fetch("/api/context?" + new URLSearchParams(params)).then((r) => r.json()),
@@ -519,8 +519,8 @@ const charts = {
         labels: top.map((x) => x[0]),
         datasets: [{
           data: top.map((x) => x[1]),
-          backgroundColor: this.cssVar("--acc"),
-          borderRadius: 3,
+          backgroundColor: this.cssVar("--bar"),
+          borderRadius: 2,
           maxBarThickness: 14,
         }],
       },
@@ -585,15 +585,15 @@ const charts = {
 function codeColor(code) {
   const n = parseInt(code, 10);
   if (isNaN(n)) return charts.cssVar("--mut");
-  if (n < 300) return charts.cssVar("--ok");
-  if (n < 400) return charts.cssVar("--warn");
-  if (n < 500) return charts.cssVar("--bad");
-  return charts.cssVar("--crit");
+  if (n < 300) return charts.cssVar("--bar");
+  if (n < 400) return charts.cssVar("--mut");
+  if (n < 500) return charts.cssVar("--warn");
+  return charts.cssVar("--bad");
 }
 
 function levelColor(lv) {
   const map = {
-    INF: "--ok", WRN: "--warn", ERR: "--bad", CRIT: "--crit", DBG: "--dbg", RAW: "--mut",
+    INF: "--bar", WRN: "--warn", ERR: "--bad", CRIT: "--crit", DBG: "--dbg", RAW: "--mut",
   };
   return charts.cssVar(map[lv] || "--mut");
 }
@@ -620,7 +620,7 @@ function renderKpis(s) {
   if (app.top.codes) {
     add("Errores 5xx", "code", app.top.codes, is5, "bad");
     add("Errores 4xx", "code", app.top.codes, is4, "warn");
-  } else {
+  } else if ((app.top.levels || []).some((x) => x[0] && x[0] !== "RAW")) {
     add("Errores", "level", app.top.levels, isErr, "bad");
     add("Avisos", "level", app.top.levels, isWrn, "warn");
   }
@@ -1102,18 +1102,55 @@ function paintTemplates() {
 /* ---------- Fase 9C: histograma temporal ---------- */
 async function renderHistogram() {
   if (!app.active) return;
+  const key = [app.active, app.gran, app.total].join("|");
+  if (key === app.histKey) return; // paginar o filtrar no cambia la actividad
+  app.histKey = key;
+  const http = !!app.top.codes;
+  const field = http ? "code" : "level";
+  const top = http ? app.top.codes : app.top.levels;
+  const bad = topValues(top, (x) => (http ? x[0] === "5" : x === "ERR" || x === "CRIT"));
+  const warn = topValues(top, (x) => (http ? x[0] === "4" : x === "WRN"));
+  // recuento por tramo de las lineas con esos niveles o codigos
+  const counts = async (vals) => {
+    if (!vals) return {};
+    const r = await api.histogram(app.active, app.gran, { [field]: vals });
+    return Object.fromEntries((r.buckets || []).map((b) => [b.t, b.count]));
+  };
   try {
-    const res = await api.histogram(app.active, app.gran);
-    app.hist = res.buckets || [];
+    const [res, nBad, nWarn] = await Promise.all([
+      api.histogram(app.active, app.gran), counts(bad), counts(warn)]);
+    app.hist = (res.buckets || []).map((b) => ({
+      t: b.t, count: b.count, bad: nBad[b.t] || 0, warn: nWarn[b.t] || 0 }));
   } catch (e) {
     app.hist = [];
+    app.histKey = "";
   }
   drawHistogram();
+}
+
+// Junta tramos vecinos para que cada barra tenga un ancho legible
+function histBins(width) {
+  const src = app.hist || [];
+  const step = Math.max(1, Math.ceil(src.length / (width / 9)));
+  const bins = [];
+  for (let i = 0; i < src.length; i += step) {
+    const part = src.slice(i, i + step);
+    const sum = (k) => part.reduce((n, b) => n + b[k], 0);
+    bins.push({ first: part[0].t, last: part[part.length - 1].t,
+                count: sum("count"), bad: sum("bad"), warn: sum("warn") });
+  }
+  return bins;
 }
 
 function drawHistogram() {
   const cv = document.getElementById("hiscanvas");
   if (!cv) return;
+  const buckets = app.hist || [];
+  // sin fechas el servidor reparte por numero de linea: no aporta nada
+  const dated = buckets.length > 0 && /^\d{4}-/.test(buckets[0].t);
+  document.getElementById("histwrap").classList.toggle("hidden", !dated);
+  app.bins = [];
+  if (!dated) return;
   const ps = getComputedStyle(cv.parentElement);
   const W = Math.max(120, cv.parentElement.clientWidth
     - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight));
@@ -1124,26 +1161,24 @@ function drawHistogram() {
   const ctx = cv.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const buckets = app.hist || [];
-  document.getElementById("hist-range").textContent = buckets.length
-    ? histLabel(buckets[0].t) + " – " + histLabel(buckets[buckets.length - 1].t) : "";
-  if (!buckets.length) {
-    ctx.fillStyle = getComputedStyle(document.body)
-      .getPropertyValue("--mut") || "#888";
-    ctx.font = "12px sans-serif";
-    ctx.fillText("Sin datos con fecha", 10, H / 2);
-    return;
-  }
-  const max = Math.max(...buckets.map((b) => b.count));
-  const bw = W / buckets.length;
-  ctx.fillStyle = getComputedStyle(document.body)
-    .getPropertyValue("--acc") || "#4f8cff";
-  ctx.globalAlpha = 0.9;
-  buckets.forEach((b, i) => {
-    const h = Math.max(2, (b.count / max) * (H - 8));
-    ctx.fillRect(i * bw + 1, H - h, Math.max(1, bw - 2), h);
+  document.getElementById("hist-range").textContent =
+    histLabel(buckets[0].t) + " – " + histLabel(buckets[buckets.length - 1].t);
+  app.bins = histBins(W);
+  const max = Math.max(...app.bins.map((b) => b.count));
+  const bw = W / app.bins.length;
+  // de abajo arriba: errores, avisos y el resto
+  const parts = [["bad", "--bad"], ["warn", "--warn"], ["rest", "--bar"]];
+  app.bins.forEach((b, i) => {
+    let y = H;
+    parts.forEach(([k, color]) => {
+      const n = k === "rest" ? b.count - b.bad - b.warn : b[k];
+      if (n <= 0) return;
+      const h = Math.max(1, n / max * (H - 2));
+      y -= h;
+      ctx.fillStyle = charts.cssVar(color);
+      ctx.fillRect(i * bw, y, Math.max(1, bw - 2), h);
+    });
   });
-  ctx.globalAlpha = 1;
 }
 
 // "2026-12-21T17:36" -> "21/12 17:36" (con la hora suelta anade ":00")
@@ -1152,14 +1187,20 @@ function histLabel(t) {
   return m ? m[2] + "/" + m[1] + " " + m[3] + ":" + (m[4] || "00") : String(t || "");
 }
 
-// Al pasar el raton: fecha del tramo y numero de lineas
+function binAt(e) {
+  const bins = app.bins || [];
+  const rect = e.currentTarget.getBoundingClientRect();
+  const i = Math.floor((e.clientX - rect.left) / (rect.width / bins.length));
+  return bins[Math.min(bins.length - 1, Math.max(0, i))];
+}
+
+// Al pasar el raton: periodo de la barra y cuantas lineas, errores y avisos tiene
 function histHover(e) {
-  const n = (app.hist || []).length;
-  if (!n) return;
-  const cv = e.currentTarget;
-  const rect = cv.getBoundingClientRect();
-  const i = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - rect.left) / (rect.width / n))));
-  cv.title = histLabel(app.hist[i].t) + " · " + ui.fmtNum(app.hist[i].count) + " líneas. Clic para filtrar";
+  const b = binAt(e);
+  if (!b) return;
+  e.currentTarget.title = histLabel(b.first) + (b.last !== b.first ? " – " + histLabel(b.last) : "") +
+    ": " + ui.fmtNum(b.count) + " líneas, " + ui.fmtNum(b.bad) + " errores, " +
+    ui.fmtNum(b.warn) + " avisos. Clic para filtrar";
 }
 
 function setGran(g) {
@@ -1182,17 +1223,12 @@ function histRange(t) {
 }
 
 function histClick(e) {
-  const cv = e.currentTarget;
-  const n = app.hist.length;
-  if (!n) return;
-  const rect = cv.getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const bw = rect.width / n;
-  const i = Math.min(n - 1, Math.max(0, Math.floor(x / bw)));
-  const r = histRange(app.hist[i].t);
-  if (!r) return;
-  filters.state.dtFrom = r.from;
-  filters.state.dtTo = r.to;
+  const b = binAt(e);
+  const from = b && histRange(b.first);
+  const to = b && histRange(b.last);
+  if (!from || !to) return;
+  filters.state.dtFrom = from.from;
+  filters.state.dtTo = to.to;
   filters.syncInputs();
   app.page = 1;
   renderRows();
