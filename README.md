@@ -312,7 +312,7 @@ static/index.html    UI
 static/app.js        Frontend logic
 static/styles.css    Styles
 static/vendor/       Vendored Chart.js
-test_parsers.py      557 unit tests (parsers OperVanta incluidos)
+test_parsers.py      558 unit tests (parsers OperVanta incluidos)
 test_ui.py           11 UI contract tests (static checks)
 CHANGELOG.md         Release history
 docs/img/            Screenshots referenced above
@@ -326,7 +326,7 @@ python -m unittest test_parsers -q
 python -m unittest test_ui -q
 ```
 
-**568 tests, todo verde** (557 de test_parsers + 11 de test_ui; verificado
+**569 tests, todo verde** (558 de test_parsers + 11 de test_ui; verificado
 el 2026-12-22 con Python 3.12).
 El test de Simplificar usa Node si está instalado; si no, se salta.
 Cubren: parsers Apache/W3C/syslog/generic/JSON, detección de formato,

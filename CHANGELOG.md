@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has no dates: it is hidden in that case.
 - The error and warning KPI cards no longer appear when the log has no
   levels; only lines, unique IPs and unique paths are shown.
+- Files with more than 200,000 lines got stuck on "Loading": the table never appeared.
 
 ## [2.1] - 2026-12-22
 

@@ -6855,6 +6855,51 @@ class TestOrdenDescU4(unittest.TestCase):
         self.assertIn(':59', js)
 
 
+class TestSqlStoreSinBloqueo(unittest.TestCase):
+    """Tanda 8b: nonempty_columns() no debe bloquearse a si mismo.
+
+    SqlStore.lock es un threading.Lock no reentrante: nonempty_columns()
+    lo toma y dentro llama a columns(), que vuelve a tomarlo. El hilo se
+    bloquea consigo mismo y cualquier archivo que pase a SQLite (mas de
+    200.000 filas) se queda en "Cargando..." para siempre.
+    """
+
+    def test_nonempty_columns_no_se_bloquea(self):
+        tmp = tempfile.mkdtemp()
+        store = api.SqlStore(os.path.join(tmp, "t.db"))
+        store.add_rows([{
+            "ts": "2026-12-22T10:00:00",
+            "level": "ERR",
+            "msg": "fallo de disco",
+            "raw": "2026-12-22T10:00:00 ERR fallo de disco",
+        }], {})
+        resultado = {}
+
+        def worker():
+            resultado["cols"] = store.nonempty_columns()
+
+        hilo = threading.Thread(target=worker, daemon=True)
+
+        def cleanup():
+            # Si el hilo quedo bloqueado, close() tomaria el mismo lock
+            # y bloquearia la limpieza tambien: solo se cierra si termino.
+            if not hilo.is_alive():
+                store.close()
+            shutil.rmtree(tmp, ignore_errors=True)
+
+        self.addCleanup(cleanup)
+        hilo.start()
+        hilo.join(5)
+        self.assertFalse(hilo.is_alive(),
+                         "nonempty_columns() se bloqueo: el hilo sigue"
+                         " vivo tras 5 segundos (deadlock de self.lock)")
+        cols = resultado["cols"]
+        self.assertIn("ts", cols)
+        self.assertIn("level", cols)
+        self.assertIn("msg", cols)
+        self.assertNotIn("ip", cols)
+
+
 if __name__ == "__main__":
     unittest.main()
 

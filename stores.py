@@ -975,9 +975,12 @@ class SqlStore:
 
         Un 'SELECT 1 ... LIMIT 1' por columna: se para a la primera coincidencia.
         Los nombres salen de PRAGMA table_info, no del usuario."""
+        # columns() toma el mismo lock; dentro del with el hilo se
+        # bloquearia consigo mismo (Lock no reentrante). Tanda 8b.
+        cols = self.columns()
         out = set()
         with self.lock:
-            for col in self.columns():
+            for col in cols:
                 try:
                     cur = self.conn.execute(
                         'SELECT 1 FROM rows WHERE "%s" != \'\' LIMIT 1' % col)
