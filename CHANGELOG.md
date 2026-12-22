@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Errores agrupados" (grouped errors) and "Gráficos" (charts) collapsed
   below it.
 - Clickable KPI cards: clicking the 5xx/4xx or ERR/WRN counts applies that
-  filter to the table in one click, and each card shows the share of the
-  filtered rows.
+  filter to the table in one click, and each card shows its share of all the
+  lines in the file.
 - A per-file sidebar: every loaded file gets its own card with format, size
   and line count; click to switch, x to remove.
 - The search box and the level/code chips sit on a single line, and
@@ -48,8 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alert/triage correlation and a SOC dashboard aggregated by severity,
   source and task.
 - A universal log format verified end to end with real logs.
-- Cloud security formats (Java/Log4j), newest-first ordering, and a
-  `datetime-local` date range filter.
+- Java/Log4j log format, newest-first ordering, and a `datetime-local` date
+  range filter.
+- Hardening for deployments behind an access proxy.
 
 ### Fixed
 - Splunk REST index listing (endpoint and `output_mode=json`).
