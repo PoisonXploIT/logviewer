@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visor de Logs Unificado</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/styles.css?v=18">
+<link rel="stylesheet" href="/static/styles.css?v=19">
 </head>
 <body>
 
@@ -150,7 +150,6 @@
       <div id="filecard" class="filecard hidden">
         <div id="file-name" class="file-name" hidden></div>
         <div id="file-fmt" class="file-fmt hidden"></div>
-        <div id="file-meta" class="file-meta"></div>
       </div>
     </div>
 
@@ -299,7 +298,7 @@
             <input id="fdto" type="datetime-local" step="60" aria-label="Hasta (fecha y hora)"
                    title="Hasta (fecha y hora, inclusive)"></label>
           <label class="ffield ffield-wide"><span class="fgroup-label">Plantilla exacta</span>
-            <input id="ftpl" placeholder="Se rellena desde Errores agrupados" autocomplete="off"></label>
+            <input id="ftpl" placeholder="Se rellena desde Patrones" autocomplete="off"></label>
         </div>
       </div>
 
@@ -316,36 +315,53 @@
         <canvas id="hiscanvas" height="48"></canvas>
       </div>
 
-      <div class="table-panel">
+      <!-- UI 2.2: cada vista en su pestana -->
+      <div class="dash-bar">
+        <div id="dash-tabs" class="dash-tabs" role="tablist" aria-label="Vistas del archivo">
+          <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="true">Eventos</button>
+          <button role="tab" id="tab-patterns" aria-controls="tplwrap" aria-selected="false" tabindex="-1">Patrones
+            <span id="tpl-count" class="filters-count hidden"></span></button>
+          <button role="tab" id="tab-charts" aria-controls="segwrap" aria-selected="false" tabindex="-1">Gráficos</button>
+        </div>
+        <span class="table-actions" id="events-actions">
+          <button id="btn-tidy" class="btn ghost" aria-pressed="true"
+                  title="Agrupa las filas repetidas y quita las columnas que no cambian">
+            <svg class="icon"><use href="#i-layers"></use></svg>
+            Simplificar
+          </button>
+          <button id="cols-toggle" class="btn ghost" aria-expanded="false"
+                  aria-controls="cols-panel">
+            <svg class="icon"><use href="#i-lines"></use></svg>
+            Columnas
+          </button>
+          <button id="btn-copy-link" class="btn ghost" title="Copiar la URL con los filtros">
+            <svg class="icon"><use href="#i-copy"></use></svg>
+            Copiar enlace
+          </button>
+          <label class="export-fmt">
+            <span class="muted">Formato</span>
+            <select id="export-format" aria-label="Formato de export">
+              <option value="csv">CSV</option>
+              <option value="json">JSON Lines</option>
+            </select>
+          </label>
+          <button id="btn-export" class="btn">
+            <svg class="icon"><use href="#i-download"></use></svg>
+            Exportar
+          </button>
+          <button id="btn-present" class="btn" title="Modo presentacion (P)">
+            <svg class="icon"><use href="#i-expand"></use></svg>
+            Presentación
+          </button>
+        </span>
+      </div>
+
+      <div class="table-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events">
         <div class="table-head">
           <span id="count" class="muted" aria-live="polite"></span>
-          <span class="table-actions">
-            <button id="cols-toggle" class="btn ghost" aria-expanded="false"
-                    aria-controls="cols-panel">
-              <svg class="icon"><use href="#i-lines"></use></svg>
-              Columnas
-            </button>
-            <button id="btn-copy-link" class="btn ghost" title="Copiar la URL con los filtros">
-              <svg class="icon"><use href="#i-copy"></use></svg>
-              Copiar enlace
-            </button>
-            <label class="export-fmt">
-              <span class="muted">Formato</span>
-              <select id="export-format" aria-label="Formato de export">
-                <option value="csv">CSV</option>
-                <option value="json">JSON Lines</option>
-              </select>
-            </label>
-            <button id="btn-export" class="btn">
-              <svg class="icon"><use href="#i-download"></use></svg>
-              Exportar
-            </button>
-            <button id="btn-present" class="btn" title="Modo presentacion (P)">
-              <svg class="icon"><use href="#i-expand"></use></svg>
-              Presentación
-            </button>
-          </span>
+          <span id="tidy-info" class="muted"></span>
         </div>
+        <div id="same-strip" class="same-strip hidden"></div>
         <!-- P3.1: selector de columnas (que ver y en que orden) -->
         <div id="cols-panel" class="cols-panel hidden">
           <div class="cols-help muted">
@@ -380,33 +396,16 @@
         </div>
       </div>
 
-      <!-- UI 2.1: analisis secundario, plegado bajo la tabla -->
-      <div class="dash-extra">
-      <div class="filters-panel" id="tplwrap">
-        <button class="filters-toggle" id="tpl-toggle" aria-expanded="false" aria-controls="tpl-body">
-          <svg class="icon"><use href="#i-layers"></use></svg>
-          <span>Errores agrupados</span>
-          <span id="tpl-count" class="filters-count hidden"></span>
-          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
-        </button>
-        <div id="tpl-body" class="hidden">
-          <table>
-            <thead><tr>
-              <th>Veces</th><th>Plantilla</th><th>Primera vez</th>
-              <th>Última vez</th><th>Ejemplo</th>
-            </tr></thead>
-            <tbody id="tpl-tbody"></tbody>
-          </table>
-        </div>
+      <div id="tplwrap" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-patterns">
+        <table id="tpl-table">
+          <thead><tr>
+            <th class="num">Veces</th><th>Patrón</th><th>Primera vez</th><th>Última vez</th>
+          </tr></thead>
+          <tbody id="tpl-tbody"></tbody>
+        </table>
       </div>
-      <div class="filters-panel" id="segwrap">
-        <button class="filters-toggle" id="seg-toggle" aria-expanded="false" aria-controls="seg">
-          <svg class="icon"><use href="#i-chart"></use></svg>
-          <span>Gráficos</span>
-          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
-        </button>
-        <div class="seg-grid hidden" id="seg"></div>
-      </div>
+      <div id="segwrap" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-charts">
+        <div class="seg-grid" id="seg"></div>
       </div>
     </section>
   </main>
@@ -664,6 +663,15 @@
         nivel, código y rango de fechas. Con coma pones varios valores
         (OR) y con prefijo "!" excluyes (p. ej. !10.0.0.5). La tecla "/"
         lleva el foco al texto libre.</p>
+      <h3>Vistas y modo Simplificar</h3>
+      <p>Cada archivo tiene tres pestañas: <strong>Eventos</strong> (la tabla),
+        <strong>Patrones</strong> (líneas que solo cambian en números, IP o
+        fechas, con sus veces) y <strong>Gráficos</strong>. Con
+        <strong>Simplificar</strong> activado, las filas seguidas iguales se
+        juntan en una con su número de veces (pulsa «×N» para verlas) y las
+        columnas que no cambian en la página pasan a una sola línea. No se
+        borra nada: el botón lo desactiva y la exportación lleva todas las
+        filas.</p>
       <h3>Ver contexto de una línea</h3>
       <p>Clic en cualquier fila abre el drawer de detalle; el botón "Ver
         contexto" muestra las líneas anteriores y posteriores del archivo
@@ -752,6 +760,6 @@
 <input type="file" id="file" multiple hidden>
 
 <script src="/static/vendor/chart.min.js?v=4"></script>
-<script src="/static/app.js?v=26"></script>
+<script src="/static/app.js?v=27"></script>
 </body>
 </html>

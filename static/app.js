@@ -235,6 +235,7 @@ const app = {
   page: 1,
   pageSize: 500,
   pageRows: [],
+  tidy: true,            // UI 2.2: modo Simplificar
   filteredTotal: 0,
   templates: [],
   gran: "min",
@@ -677,7 +678,7 @@ function segPanel(title, canvasId) {
 function renderSeg() {
   charts.destroy();
   const seg = document.getElementById("seg");
-  if (seg.classList.contains("hidden")) return; // plegado: se pinta al abrir
+  if (document.getElementById("segwrap").classList.contains("hidden")) return; // se pinta al abrir la pestana
   const panels = [];
   const pick = (field) => (val) => applyTopFilter(field, val);
 
@@ -712,12 +713,45 @@ function renderSeg() {
   panels.forEach((p) => p[1]());
 }
 
+/* ---------- UI 2.2: pestanas ---------- */
+const TABS = { events: "panel-events", patterns: "tplwrap", charts: "segwrap" };
+
+function showTab(name) {
+  Object.keys(TABS).forEach((k) => {
+    const on = k === name;
+    const tab = document.getElementById("tab-" + k);
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById(TABS[k]).classList.toggle("hidden", !on);
+  });
+  document.getElementById("events-actions").classList.toggle("hidden", name !== "events");
+  if (name === "patterns") paintTemplates();
+  if (name === "charts") renderSeg();
+}
+
+// Clic y flechas izquierda/derecha entre pestanas
+function wireTabs() {
+  const names = Object.keys(TABS);
+  names.forEach((name, i) => {
+    const tab = document.getElementById("tab-" + name);
+    tab.addEventListener("click", () => showTab(name));
+    tab.addEventListener("keydown", (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      const next = names[(i + step + names.length) % names.length];
+      showTab(next);
+      document.getElementById("tab-" + next).focus();
+    });
+  });
+}
+
 function applyTopFilter(field, val) {
   if (field === "ip") filters.state.ip = val;
   else if (field === "path") filters.state.path = val;
   else if (field === "code") filters.state.code = val;
   else if (field === "level") filters.state.level = val;
   else filters.state.q = val;
+  showTab("events");
   filters.syncInputs();
   filters.paintChips();
   app.page = 1;
@@ -836,6 +870,10 @@ const COL_LABELS = {
   firma: "Firma", sev: "Severidad", tarea: "Tarea", verdict: "Veredicto",
   conf: "Confianza", accion: "Acción", src: "Origen", dst: "Destino",
 };
+
+function colLabel(c) {
+  return COL_LABELS[c] || c.charAt(0).toUpperCase() + c.slice(1);
+}
 
 function colClass(c) {
   return NUM_COLS.includes(c) ? "num" : (MONO_COLS.includes(c) ? "lbl" : "");
@@ -969,8 +1007,78 @@ function hlText(s) {
   return out;
 }
 
-function rowHtml(r, i, cols) {
-  return "<tr data-idx=\"" + i + "\">" + cols.map((c) => {
+/* ---------- UI 2.2: modo Simplificar ---------- */
+// Lo que queda del mensaje al quitar los pares clave=valor que ya tienen columna
+function msgRest(r) {
+  let m = String(r.msg || "");
+  Object.keys(r).forEach((k) => {
+    if (k === "msg" || k === "raw" || r[k] == null || r[k] === "") return;
+    [k + '="' + r[k] + '"', k + "=" + r[k]].forEach((p) => { m = m.split(p).join(" "); });
+  });
+  return m.trim();
+}
+
+// Que columnas pintar, cuales no cambian en la pagina y que filas seguidas son iguales.
+// groups = [[primera fila, cuantas]]; sin simplificar, cada fila es su propio grupo.
+function tidyPage(rows, cols) {
+  if (!app.tidy || rows.length < 5)
+    return { cols, same: [], groups: rows.map((r, i) => [i, 1]), reps: false };
+  const val = (r, c) => String(r[c] == null ? "" : r[c]);
+  const fixed = cols.filter((c) => c !== "ts" && c !== "msg" &&
+    rows.every((r) => val(r, c) === val(rows[0], c)));
+  let keep = cols.filter((c) => !fixed.includes(c));
+  // el mensaje sobra si solo repite las demas columnas
+  if (keep.some((c) => c !== "ts" && c !== "msg") && rows.every((r) => !msgRest(r)))
+    keep = keep.filter((c) => c !== "msg");
+  const key = (r) => JSON.stringify(keep.filter((c) => c !== "ts").map((c) => val(r, c)));
+  const groups = [];
+  let prev = null;
+  rows.forEach((r, i) => {
+    const k = key(r);
+    if (k === prev) groups[groups.length - 1][1]++;
+    else groups.push([i, 1]);
+    prev = k;
+  });
+  return { cols: keep, groups, reps: groups.length < rows.length,
+           same: fixed.map((c) => [c, val(rows[0], c)]).filter((x) => x[1]) };
+}
+
+function paintTidy(t, total) {
+  const strip = document.getElementById("same-strip");
+  strip.innerHTML = '<span class="same-title">Igual en toda la página</span>' +
+    t.same.map(([c, v]) => '<span class="same-item"><span class="muted">' +
+      ui.esc(colLabel(c)) + "</span> " + ui.esc(v) + "</span>").join("");
+  strip.classList.toggle("hidden", !t.same.length);
+  document.getElementById("tidy-info").textContent = t.reps
+    ? "En esta página: " + ui.fmtNum(total) + " en " + ui.fmtNum(t.groups.length) + " grupos" : "";
+  document.getElementById("btn-tidy").setAttribute("aria-pressed", String(app.tidy));
+}
+
+function repCell(rows, [first, n]) {
+  if (n === 1) return '<td class="rep"></td>';
+  return '<td class="rep"><button class="rep-btn" data-first="' + first + '" aria-expanded="false" title="' +
+    n + " filas iguales, desde " + ui.esc(rows[first + n - 1].ts || "") + '">×' + n + "</button></td>";
+}
+
+function groupHtml(rows, group, t) {
+  const [first, n] = group;
+  let out = rowHtml(rows[first], first, t.cols, t.reps ? repCell(rows, group) : "");
+  for (let i = first + 1; i < first + n; i++)
+    out += rowHtml(rows[i], i, t.cols, '<td class="rep"></td>', first);
+  return out;
+}
+
+function toggleGroup(btn) {
+  const open = btn.getAttribute("aria-expanded") !== "true";
+  btn.setAttribute("aria-expanded", String(open));
+  document.querySelectorAll('#tbody tr[data-of="' + btn.dataset.first + '"]')
+    .forEach((tr) => tr.classList.toggle("hidden", !open));
+}
+
+// rep: celda "Veces" (va detras de la fecha); of: fila repetida de ese grupo, oculta
+function rowHtml(r, i, cols, rep, of) {
+  const attrs = of === undefined ? "" : ' class="rep-row hidden" data-of="' + of + '"';
+  return "<tr data-idx=\"" + i + "\"" + attrs + ">" + cols.map((c) => {
     if (c === "code" && r.code)
       return '<td><span class="badge ' + codeClass(r.code) + '">' +
         ui.esc(r.code) + "</span>" + copyBtn(i, "code") + "</td>";
@@ -981,7 +1089,7 @@ function rowHtml(r, i, cols) {
       return '<td class="msg"><span class="celltext">' + hlText(r.msg) +
         "</span>" + copyBtn(i, "msg") + "</td>";
     return '<td class="' + colClass(c) + '">' + hlText(r[c] || "") + copyBtn(i, c) +
-      "</td>";
+      "</td>" + (c === "ts" ? rep || "" : "");
   }).join("") + "</tr>";
 }
 
@@ -1021,14 +1129,17 @@ async function renderRows(opts) {
     } else {
       app.cols = normalizeCols(app.cols, app.availableCols);
     }
-    const cols = theadCols();
+    const tidy = tidyPage(res.rows, theadCols());
+    const cols = tidy.cols;
+    paintTidy(tidy, res.rows.length);
     renderColSelector();
     document.getElementById("thead").innerHTML =
       "<tr>" + cols.map((c) =>
         '<th class="' + colClass(c) + '" title="' + ui.esc(c) + '">' +
-        ui.esc(COL_LABELS[c] || c) + "</th>").join("") + "</tr>";
+        ui.esc(colLabel(c)) + "</th>" +
+        (c === "ts" && tidy.reps ? '<th class="rep">Veces</th>' : "")).join("") + "</tr>";
     document.getElementById("tbody").innerHTML =
-      res.rows.map((r, i) => rowHtml(r, i, cols)).join("");
+      tidy.groups.map((g) => groupHtml(res.rows, g, tidy)).join("");
     const pages = Math.max(1, Math.ceil(res.total / res.size));
     document.getElementById("count").textContent =
       ui.fmtNum(res.total) + " filas";
@@ -1062,9 +1173,9 @@ async function renderTemplates() {
   }
   const badge = document.getElementById("tpl-count");
   if (!badge) return;
-  badge.textContent = ui.fmtNum(app.templates.length) + " plantillas";
+  badge.textContent = ui.fmtNum(app.templates.length);
   badge.classList.remove("hidden");
-  if (!document.getElementById("tpl-body").classList.contains("hidden")) {
+  if (!document.getElementById("tplwrap").classList.contains("hidden")) {
     paintTemplates();
   }
 }
@@ -1078,19 +1189,23 @@ function tplCell(t, max) {
 function paintTemplates() {
   const tb = document.getElementById("tpl-tbody");
   if (!tb) return;
+  // la fecha del principio siempre es "*-*-* *:*:*": no aporta nada
+  const clean = (s) => s.replace(/^[*:.,\-+TZ\s]+(?=\S)/, "");
+  document.getElementById("tpl-table").classList.toggle("no-dates",
+    !app.templates.some((t) => t.first));
   tb.innerHTML = app.templates.map((t, i) =>
     '<tr class="tpl-row" data-i="' + i + '" title="' + ui.esc(t.template) + '">'
-    + "<td>" + ui.fmtNum(t.count) + "</td>"
-    + '<td class="msg">' + tplCell(t.template, 120) + "</td>"
-    + '<td class="lbl">' + ui.esc(t.first || "") + "</td>"
-    + '<td class="lbl">' + ui.esc(t.last || "") + "</td>"
-    + '<td class="msg">' + tplCell(t.example, 120) + "</td>"
+    + '<td class="num">' + ui.fmtNum(t.count) + "</td>"
+    + '<td class="msg">' + tplCell(clean(t.template), 300) + "</td>"
+    + '<td class="lbl">' + ui.esc((t.first || "").replace("T", " ")) + "</td>"
+    + '<td class="lbl">' + ui.esc((t.last || "").replace("T", " ")) + "</td>"
     + "</tr>").join("");
   tb.querySelectorAll(".tpl-row").forEach((row) => {
     row.addEventListener("click", () => {
       const t = app.templates[parseInt(row.dataset.i, 10)];
       if (!t) return;
       filters.state.tpl = t.template;
+      showTab("events");
       filters.syncInputs();
       filters.paintChips();
       app.page = 1;
@@ -2066,34 +2181,21 @@ async function loadDashboard(name) {
 function renderFmtBadge() {
   const el = document.getElementById("file-fmt");
   if (!el) return;
-  const fmt = app.fmt || "auto";
-  const pct = app.rawPct || 0;
+  // el formato y las lineas ya salen en la lista: aqui solo lo que no se pudo leer
   const raw = app.rawLines || 0;
   const cont = app.contLines || 0;
-  const tipFmt = "Formato detectado por el parser; " + pct + "% de las lineas " +
-    "no dieron una fila estructurada";
-  const tipRaw = ui.fmtNum(raw) + " lineas sin parsear + " + ui.fmtNum(cont) +
-    " continuaciones anexadas a la fila anterior";
-  el.innerHTML = '<span class="fmt-badge" title="' + ui.esc(tipFmt) + '">' +
-    "formato: " + ui.esc(fmt) + " | " + pct + "% raw</span> " +
-    ((raw || cont)
-      ? '<span class="fmt-badge raw" title="' + ui.esc(tipRaw) + '">' +
-        ui.fmtNum(raw + cont) + " raw/continuacion</span>"
-      : "");
+  document.getElementById("filecard").classList.toggle("hidden", !(raw || cont));
+  el.innerHTML = '<span class="fmt-badge raw" title="' +
+    ui.esc(ui.fmtNum(raw) + " líneas sin formato reconocido y " + ui.fmtNum(cont) +
+      " continuaciones unidas a la fila anterior") + '">' +
+    ui.fmtNum(raw + cont) + " líneas sin formato (" + (app.rawPct || 0) + " %)</span>";
   el.classList.remove("hidden");
 }
 
 function showDash() {
   document.getElementById("empty").classList.add("hidden");
   document.getElementById("dash").classList.remove("hidden");
-  const card = document.getElementById("filecard");
-  card.classList.remove("hidden");
   document.getElementById("file-name").textContent = app.name;
-  const bits = [app.fmt, ui.fmtBytes(app.size),
-                ui.fmtNum(app.total) + " líneas"];
-  if (app.encoding) bits.push(app.encoding);
-  if (app.compressed) bits.push(app.compressed);
-  document.getElementById("file-meta").textContent = bits.join(" · ");
   renderFmtBadge();
   document.getElementById("act-export").disabled = false;
   document.getElementById("act-clear").disabled = false;
@@ -2449,21 +2551,15 @@ function wire() {
     catch (e) { /* storage bloqueado */ }
   });
 
-  // Fase 9B: panel 'Errores agrupados' plegable
-  const tplBody = document.getElementById("tpl-body");
-  document.getElementById("tpl-toggle").addEventListener("click", () => {
-    const hidden = tplBody.classList.toggle("hidden");
-    document.getElementById("tpl-toggle").setAttribute(
-      "aria-expanded", String(!hidden));
-    if (!hidden) paintTemplates();
-  });
-
-  // UI 2.1: graficos plegados bajo la tabla
-  document.getElementById("seg-toggle").addEventListener("click", () => {
-    const hidden = document.getElementById("seg").classList.toggle("hidden");
-    document.getElementById("seg-toggle").setAttribute(
-      "aria-expanded", String(!hidden));
-    if (!hidden) renderSeg();
+  // UI 2.2: pestanas y modo Simplificar
+  wireTabs();
+  try { app.tidy = localStorage.getItem("lv-tidy") !== "0"; }
+  catch (e) { /* storage bloqueado */ }
+  document.getElementById("btn-tidy").addEventListener("click", () => {
+    app.tidy = !app.tidy;
+    try { localStorage.setItem("lv-tidy", app.tidy ? "1" : "0"); }
+    catch (e) { /* storage bloqueado */ }
+    renderRows();
   });
 
   // Fase 9C: granularidad del histograma
@@ -2510,6 +2606,8 @@ function wire() {
   // Drawer
   document.getElementById("tbody").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-idx]");
+    const rep = e.target.closest(".rep-btn");
+    if (rep) { toggleGroup(rep); return; }
     // copiar una celda o seleccionar texto no abre el detalle
     if (!tr || e.target.closest(".copy-cell") || String(getSelection())) return;
     const row = app.pageRows[parseInt(tr.dataset.idx, 10)];

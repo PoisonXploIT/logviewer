@@ -320,7 +320,6 @@ body {
 /* ficha tecnica del archivo activo, bajo la lista */
 .filecard { flex: none; padding: 6px 2px 0; }
 
-.file-meta { font-size: var(--fs-xs); color: var(--mut); margin-top: 4px; }
 
 /* U2.1 (2026-10-30): badge del formato detectado y de las lineas RAW. */
 .file-fmt { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -344,7 +343,13 @@ body {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
+
+/* la tabla ocupa el alto que sobra, sin calcular pixeles */
+#dash { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#dash > :is(.kpi-row, .filters-panel, .hist-wrap, .dash-bar) { flex: none; }
 
 /* ---------------- Estado vacio ---------------- */
 
@@ -356,6 +361,7 @@ body {
   border-radius: var(--r-lg);
   padding: 44px 28px;
   background: var(--panel);
+  width: 100%;
 }
 
 .empty.over { border-color: var(--acc); background: var(--acc-soft); }
@@ -603,17 +609,58 @@ button.kpi-card:hover .kpi-label { color: var(--ink); text-decoration: underline
   font-size: var(--fs-md);
 }
 
-/* UI 2.1: analisis secundario bajo la tabla */
-.dash-extra {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 10px;
+/* UI 2.2: pestanas del archivo */
+.dash-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  border-bottom: 1px solid var(--line);
 }
-.dash-extra .filters-panel { margin: 0; }
-.dash-extra .filters-panel:has([aria-expanded="true"]) { grid-column: 1 / -1; }
-.dash-extra .seg-grid { margin: 0; padding: 0 12px 12px; }
-#tpl-body { max-height: 420px; overflow: auto; }
+.dash-tabs { display: flex; gap: 22px; }
+.dash-tabs [role="tab"] {
+  margin-bottom: -1px;
+  padding: 10px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--mut);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dash-tabs [role="tab"]:hover { color: var(--ink); }
+.dash-tabs [aria-selected="true"] { color: var(--ink); border-bottom-color: var(--acc); }
+.tab-panel { flex: 1; min-height: 320px; padding-top: 12px; overflow: auto; }
+
+/* UI 2.2: modo Simplificar */
+#btn-tidy[aria-pressed="true"] { background: var(--acc-soft); color: var(--ink); }
+.same-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 0 10px 8px;
+  font-size: var(--fs-sm);
+}
+.same-title { font-weight: 600; }
+.rep { width: 1%; white-space: nowrap; }
+.rep-btn {
+  padding: 1px 9px;
+  background: var(--panel-2);
+  border: none;
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rep-btn:hover, .rep-btn[aria-expanded="true"] { background: var(--acc); color: var(--acc-ink); }
+#tblwrap .rep-row td { background: var(--panel); }
+#tblwrap .rep-row td:first-child { padding-left: 24px; }
 
 /* Badges de nivel y codigo */
 
@@ -666,29 +713,29 @@ button.kpi-card:hover .kpi-label { color: var(--ink); text-decoration: underline
 /* ---------------- Tabla ---------------- */
 
 .table-panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
   overflow: hidden;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
 }
 
 .table-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line-2);
+  padding: 8px 10px;
   font-size: var(--fs-sm);
 }
 
-.table-actions { margin-left: auto; display: flex; gap: 8px; }
+.table-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .table-actions .btn { border-color: transparent; }
 .table-actions .btn:hover { border-color: var(--line); }
 
 #tblwrap {
-  max-height: calc(100vh - 440px);
-  min-height: 260px;
+  min-height: 0;
   overflow: auto;
+  flex: 1;
 }
 
 #tblwrap table {
@@ -700,7 +747,7 @@ button.kpi-card:hover .kpi-label { color: var(--ink); text-decoration: underline
 #tblwrap th {
   position: sticky;
   top: 0;
-  background: var(--panel);
+  background: var(--bg);
   color: var(--mut);
   font-size: var(--fs-sm);
   padding: 7px 14px 7px 10px;
@@ -765,7 +812,7 @@ tr:hover .copy-cell { opacity: .7; }
   display: flex;
   gap: 10px;
   align-items: center;
-  padding: 10px 14px;
+  padding: 8px 10px 0;
   border-top: 1px solid var(--line-2);
 }
 
@@ -1148,7 +1195,7 @@ body.present .app-header,
 body.present .sidebar,
 body.present .filters-panel,
 body.present .kpi-row,
-body.present .dash-extra { display: none; }
+body.present .dash-bar { display: none; }
 
 body.present .app-body { grid-template-columns: 1fr; }
 
@@ -1198,7 +1245,7 @@ body.present td, body.present th { padding: 10px 14px; }
   #btn-sidebar { display: inline-flex; order: -1; }
   .main { padding: 10px 12px 16px; }
   .table-head { flex-wrap: wrap; }
-  .dash-extra { grid-template-columns: minmax(0, 1fr); }
+  #btn-copy-link { display: none; }
 }
 
 @media (max-width: 600px) {
@@ -1219,8 +1266,8 @@ body.present td, body.present th { padding: 10px 14px; }
   #hist-range { display: none; }
   .table-head { gap: 6px; }
   .table-actions { gap: 4px; }
-  .table-actions .export-fmt, #btn-copy-link, #btn-present { display: none; }
-  #tblwrap { max-height: 62vh; }
+  .table-actions .export-fmt, #btn-present { display: none; }
+  .table-panel, .tab-panel { flex: none; height: 72vh; }
   .drawer { width: 100vw; }
   .modal-panel { width: 100vw; max-height: 100vh; border-radius: 0; }
 }
@@ -1255,14 +1302,17 @@ mark {
 }
 #drawer-raw mark { background: rgba(250, 204, 21, .3); }
 
-/* Fase 9B: Errores agrupados */
-#tpl-body { border-top: 1px solid var(--line-2); }
-#tpl-body table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
-#tpl-body th, #tpl-body td { text-align: left; padding: 6px 10px; }
-#tpl-body th { color: var(--mut); font-weight: 600; white-space: nowrap; }
-#tpl-body tbody tr { cursor: pointer; }
-#tpl-body tbody tr:hover td { background: var(--panel-2); }
-#tpl-body td.msg { max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Fase 9B: patrones */
+#tpl-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-md); }
+#tpl-table th, #tpl-table td { padding: 6px 14px 6px 10px; text-align: left; border-bottom: 1px solid var(--line-2); }
+#tpl-table th { color: var(--mut); font-size: var(--fs-sm); font-weight: 600; }
+#tpl-table th:first-child { width: 84px; }
+#tpl-table th:nth-child(n+3) { width: 180px; }
+#tpl-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+#tpl-table td.msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tpl-table.no-dates :is(th, td):nth-child(n+3) { display: none; }
+#tpl-table tbody tr { cursor: pointer; }
+#tpl-table tbody tr:hover td { background: var(--panel-2); }
 
 /* Fase 9C: histograma temporal */
 .hist-wrap {
