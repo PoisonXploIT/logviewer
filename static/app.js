@@ -253,7 +253,7 @@ const app = {
   rawPct: 0,
 };
 
-const SUPPORTED_EXTS = [".log", ".txt", ".csv", ".json",
+const SUPPORTED_EXTS = [".log", ".txt", ".csv", ".json", ".jsonl",
                         ".gz", ".bz2", ".xz", ".zip"];
 const MAX_FILE_SIZE = 500 * 1024 * 1024;
 
@@ -1958,7 +1958,7 @@ async function upload(files) {
   const bad = list.filter((f) => !SUPPORTED_EXTS.includes(extOf(f.name)));
   const tooBig = ok.filter((f) => f.size > MAX_FILE_SIZE);
   if (bad.length)
-    ui.toast("Extension no soportada: " + bad.map((f) => f.name).join(", "));
+    ui.toast("Extensión no soportada: " + bad.map((f) => f.name).join(", "));
   if (tooBig.length)
     ui.toast("Supera 500 MB: " + tooBig.map((f) => f.name).join(", "));
   const toSend = ok.filter((f) => f.size <= MAX_FILE_SIZE);

@@ -303,7 +303,7 @@ static/app.js        Frontend logic
 static/styles.css    Styles
 static/vendor/       Vendored Chart.js
 test_parsers.py      557 unit tests (parsers OperVanta incluidos)
-test_ui.py           7 UI contract tests (static checks)
+test_ui.py           8 UI contract tests (static checks)
 CHANGELOG.md         Release history
 docs/img/            Screenshots referenced above
 LICENSE
@@ -316,7 +316,7 @@ python -m unittest test_parsers -q
 python -m unittest test_ui -q
 ```
 
-**564 tests, todo verde** (557 de test_parsers + 7 de test_ui; verificado
+**565 tests, todo verde** (557 de test_parsers + 8 de test_ui; verificado
 el 2026-12-22 con Python 3.12).
 Cubren: parsers Apache/W3C/syslog/generic/JSON, detección de formato,
 formatos OperVanta (`piloop` y `triage`), normalización de severidad y de

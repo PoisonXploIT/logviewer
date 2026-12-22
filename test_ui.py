@@ -48,6 +48,11 @@ class TestUiContract(unittest.TestCase):
             self.assertIn('aria-modal="true"', d)
             self.assertIn("aria-label=", d)
 
+    def test_extensiones_iguales_que_el_servidor(self):
+        import config
+        m = re.search(r"const SUPPORTED_EXTS = \[(.*?)\];", self.js, re.S)
+        self.assertEqual(set(re.findall(r'"(\.\w+)"', m.group(1))), set(config.SUPPORTED_EXTS))
+
     def test_sin_scripts_ni_estilos_en_linea(self):
         # La CSP es estricta: nada de <script> con codigo ni atributos on*=
         self.assertEqual(re.findall(r"<script(?![^>]*\bsrc=)", self.html), [])

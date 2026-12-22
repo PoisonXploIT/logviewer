@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saved views lost their filters when restored.
 - The file selector only allowed choosing one file at a time.
 - Row detail required a double click; a single click now opens it.
+- JSON Lines files (.jsonl) were rejected by the upload form.
 
 ## [2.0] - 2026-10-30
 
